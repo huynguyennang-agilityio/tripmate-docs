@@ -3,7 +3,7 @@
 **Document type:** Epic Spec\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 3.4\
+**Version:** 3.5\
 **Stage:** 2--4, epic level\
 **Epic:** EPIC-11, first part, Phase 1\
 **Page version:** [TripMate EPIC-11 Spec artifact](https://claude.ai/artifact/U3abYrK3zy9Fm2CaQETpT2)
@@ -119,7 +119,8 @@ flowchart LR
 - A request that breaks its schema returns `400 request.invalid` with
   one entry in `fields` per problem.
 - Anything unexpected returns `500 server.error` with the request ID
-  and no detail; the full error goes to error reporting (2.6).
+  and no detail; the full error goes to error reporting (2.6), except the
+  values a database error quotes (5.1).
 - A module registers the codes it can return. A test fails when a
   registered code has no text in both languages in the pinned
   contracts version. Until CT2 adds tags, the backend pins
@@ -469,7 +470,7 @@ The requirements are the cross-cutting rows of
 | Database | SQLAlchemy 2 with `asyncpg`; Alembic for migrations |
 | Background jobs | Taskiq with `taskiq-redis` ([architecture.md](../../architecture.md), section 12.1) |
 | Logs and traces | `structlog`; OpenTelemetry SDK, its OTLP exporter, and its instrumentation for FastAPI, SQLAlchemy, Redis, and HTTPX (outgoing calls, turned on for each client) |
-| Error reporting | `sentry-sdk` with no integration turned on; the platform captures each unexpected error itself |
+| Error reporting | `sentry-sdk` with no integration turned on; the platform captures each unexpected error itself, and leaves out the values a database error quotes |
 | Tokens and passwords | PyJWT with `cryptography` for EdDSA access tokens; `argon2-cffi` for Argon2id password hashes ([security.md](../../security.md), section 2) |
 | Quality | Ruff, mypy in strict mode, import-linter |
 | Tests | pytest, Hypothesis, Schemathesis, an HTTP test client; `mutmut` for mutation testing |
@@ -525,6 +526,7 @@ line endings, because the work runs on macOS and on Windows
 | Metrics are pushed with the OpenTelemetry exporter to Grafana Cloud | A Prometheus `GET /metrics` route that Grafana reads | Decided by the product owner during F10. It takes the same path as traces and opens no route on the public API, so no access declaration or scrape token is needed. |
 | F10 creates the queue depth and job age metrics, and F9 feeds them | F10 reads a Redis list now; queue depth and job age move to F9 | Decided by the product owner during F10. F9, which adds the queue, comes after F10; F10's test checks that the two metrics exist and read 0, and checks outbox rows waiting for real. |
 | Sentry runs with no integration turned on, and the platform captures each unexpected error with the release tag and the request ID | `sentry-sdk` with its FastAPI integration | Decided by the product owner during F10. The integrations patch the whole process and collect request data, which could carry a token or an email, and one process-wide client cannot keep each app's events apart. |
+| A database error reaches Sentry without the values it quotes: its error type, SQLSTATE code, constraint, table, and column names, and the stack, but not the database's message or its `DETAIL` | The full message, `Key (email)=(...)` included; or no message for any error | Decided by the product owner during F10 review. PostgreSQL quotes the rejected value in its message and its `DETAIL` (for example `invalid input syntax for type integer: "..."`), which can be an email or a token, and Sentry is a third party; the error type and the constraint name are enough to find the cause. Other errors keep their message. |
 | Outgoing HTTP calls are traced with `opentelemetry-instrumentation-httpx`, turned on for each client | No trace for outgoing calls until a later card | Decided by the product owner during F10. The skeleton's lock file had no HTTP instrumentation; F10 adds it. |
 | F9 adds logs, traces, and error reporting to the worker and the scheduler | F10 adds them now | Decided by the product owner during F10. The worker and the scheduler run no job before F9. |
 | A route with no access declaration is served as it is at run time | Refused by default with `401 auth.not_signed_in` | Decided by the product owner during F5. The declaration test in CI is the guard 2.2 asks for, and every merged route passes it. |
@@ -686,3 +688,4 @@ no two machines change the same code repository.
 | 3.2 | 2026-11-27 | New card F17, as the product owner decided after CT2 tagged `contracts-v0.1.0` with no example on `GET /v1/health`: every success response with content carries an example, not only those of stubs, and the backend's example check names an operation without one (2.10). F17 follows F12 and comes before WF2 and MF2, in wave 3. |
 | 3.3 | 2026-11-27 | Sections 2.6 and 4.1, as the product owner decided during F10: `SENTRY_DSN`, `OTEL_EXPORTER_OTLP_ENDPOINT`, and `OTEL_EXPORTER_OTLP_HEADERS` are optional at start-up for now; metrics are pushed with the OpenTelemetry exporter, with no metrics route; F10 creates the queue depth and job age metrics and F9 feeds them; Sentry runs with no integration and the platform captures errors itself; outgoing HTTP is traced with the HTTPX instrumentation; no span holds a query string, a token, or an email; F9 adds the worker and the scheduler. Six decisions added to 5.1. |
 | 3.4 | 2026-11-27 | Section 2.4, as the product owner decided before F7: a handler's `4xx` is stored, nothing refused before the handler is; another method or path with the same key is a mismatch; a key in flight for 60 seconds is abandoned and one older than 24 hours is expired; how it is built: the key written before the handler, a `2xx` stored in the handler's transaction, the body hash, the stored headers (with `Retry-After`) and `Idempotent-Replayed`, and the contract. Four decisions added to 5.1. |
+| 3.5 | 2026-11-30 | Sections 2.3 and 4.1, as the product owner decided during F10 review: a database error reaches Sentry with its error type, SQLSTATE code, constraint, table, and column names, and the stack, but not the database's message or `DETAIL`, which quote the rejected value; other errors still go in full. One decision added to 5.1. |
