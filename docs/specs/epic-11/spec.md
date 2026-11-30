@@ -204,9 +204,10 @@ How it is built:
   acknowledged only after it finished, and a job left without an
   acknowledgement, by a worker that stopped, is delivered again.
 - Every job and every handler gets a timeout of 60 seconds and 5
-  attempts with backoff unless it sets its own when it registers. A
-  job that must end as failed after its time sets its own, for example
-  an assistant request with `timeout=240, retries=0`
+  attempts with backoff unless it sets its own when it registers, up
+  to a timeout of 300 seconds and 10 retries. A job that must end as
+  failed after its time sets its own, for example an assistant request
+  with `timeout=240, retries=0`
   ([architecture.md](../../architecture.md), section 6.3).
 - The scheduler wakes every minute, runs each registered due-work
   query against PostgreSQL, and enqueues what is due. It keeps no
@@ -542,7 +543,7 @@ line endings, because the work runs on macOS and on Windows
 | F9 adds logs, traces, and error reporting to the worker and the scheduler | F10 adds them now | Decided by the product owner during F10. The worker and the scheduler run no job before F9. |
 | A handler re-checks the database itself; the platform keeps no record of the jobs it ran | A table of handled jobs, by event and handler, that the platform checks before it calls a handler | Decided by the product owner during F9. [architecture.md](../../architecture.md), section 10, already asks every job to re-check the database, and a record of handled jobs adds a table without sparing the handler that check, since a job can stop between its work and the record. |
 | The job queue is a Redis stream with a consumer group, with acknowledgement after the job and retry with backoff | A Redis list popped with `BRPOP` | Decided by the product owner during F9 review. A popped job is gone when its worker stops or its handler fails, and its event is already published, so nothing would run it again. |
-| Jobs and handlers get a timeout of 60 seconds and 5 attempts by default, and each may set its own when it registers | A required timeout and retry count on every registration; no timeout for module jobs | Decided by the product owner during F9 review. Most jobs are short, and the few that are not, such as an assistant request that ends as failed after its time, say so where they register. |
+| Jobs and handlers get a timeout of 60 seconds and 5 attempts by default, and each may set its own when it registers | A required timeout and retry count on every registration; no timeout for module jobs | Decided by the product owner during F9 review. Most jobs are short, and the few that are not, such as an assistant request that ends as failed after its time, say so where they register. The caps of 300 seconds and 10 retries bound how long a job left by a stopped worker waits before it is delivered again. |
 | A route with no access declaration is served as it is at run time | Refused by default with `401 auth.not_signed_in` | Decided by the product owner during F5. The declaration test in CI is the guard 2.2 asks for, and every merged route passes it. |
 | A route is a stub when the contract marks it `x-stub` | A label on the pull request; a separate draft branch | The contract itself says what is not built yet, so the tag follows from the file |
 | Mock responses come from the contract's examples | Hand-written mock data in each client | One source for both clients; a stub without examples fails CI |
@@ -703,4 +704,4 @@ no two machines change the same code repository.
 | 3.3 | 2026-11-27 | Sections 2.6 and 4.1, as the product owner decided during F10: `SENTRY_DSN`, `OTEL_EXPORTER_OTLP_ENDPOINT`, and `OTEL_EXPORTER_OTLP_HEADERS` are optional at start-up for now; metrics are pushed with the OpenTelemetry exporter, with no metrics route; F10 creates the queue depth and job age metrics and F9 feeds them; Sentry runs with no integration and the platform captures errors itself; outgoing HTTP is traced with the HTTPX instrumentation; no span holds a query string, a token, or an email; F9 adds the worker and the scheduler. Six decisions added to 5.1. |
 | 3.4 | 2026-11-27 | Section 2.4, as the product owner decided before F7: a handler's `4xx` is stored, nothing refused before the handler is; another method or path with the same key is a mismatch; a key in flight for 60 seconds is abandoned and one older than 24 hours is expired; how it is built: the key written before the handler, a `2xx` stored in the handler's transaction, the body hash, the stored headers (with `Retry-After`) and `Idempotent-Replayed`, and the contract. Four decisions added to 5.1. |
 | 3.5 | 2026-11-30 | Sections 2.3 and 4.1, as the product owner decided during F10 review: a database error reaches Sentry with its error type, SQLSTATE code, constraint, table, and column names, and the stack, but not the database's message or `DETAIL`, which quote the rejected value; other errors still go in full. One decision added to 5.1. |
-| 3.6 | 2026-11-30 | Section 2.5, as the product owner decided during F9: each handler re-checks the database and the platform keeps no record of the jobs it ran; the queue is a Redis stream with acknowledgement after the job and retry with backoff; jobs and handlers get a 60-second timeout and 5 attempts unless they set their own. Three decisions added to 5.1. |
+| 3.6 | 2026-11-30 | Section 2.5, as the product owner decided during F9: each handler re-checks the database and the platform keeps no record of the jobs it ran; the queue is a Redis stream with acknowledgement after the job and retry with backoff; jobs and handlers get a 60-second timeout and 5 attempts unless they set their own, up to 300 seconds and 10 retries. Three decisions added to 5.1. |
