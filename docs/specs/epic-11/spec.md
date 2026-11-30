@@ -3,7 +3,7 @@
 **Document type:** Epic Spec\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 3.9\
+**Version:** 3.10\
 **Stage:** 2--4, epic level\
 **Epic:** EPIC-11, first part, Phase 1\
 **Page version:** [TripMate EPIC-11 Spec artifact](https://claude.ai/artifact/U3abYrK3zy9Fm2CaQETpT2)
@@ -224,7 +224,7 @@ How it is built:
 | Metrics | Request rate, errors, and latency per endpoint; queue depth and job age; outbox rows waiting. Pushed with the OpenTelemetry exporter to Grafana Cloud, the same way as traces; no metrics route. F10 creates the queue depth and job age metrics, which read 0 until F9 adds the queue and feeds them. |
 | Errors | Error reporting with the release tag, on the backend, Web, and Mobile |
 | Settings | `SENTRY_DSN` for error reporting, and `OTEL_EXPORTER_OTLP_ENDPOINT` with `OTEL_EXPORTER_OTLP_HEADERS` for Grafana Cloud. All three are optional at start-up for now: without `SENTRY_DSN` nothing goes to Sentry, and without the endpoint no trace or metric leaves the process. A value that is given is checked, and a malformed one stops start-up and names the setting. |
-| Alerts | P95 latency over 500 ms, error rate, job age over 5 minutes, outbox not draining ([architecture.md](../../architecture.md), section 9.4) |
+| Alerts | P95 latency over 500 ms, error rate (more than 5% of requests answered with `5xx` over 5 minutes), job age over 5 minutes, outbox not draining (at least one unpublished event for 10 minutes) ([architecture.md](../../architecture.md), section 9.4). They are kept in the backend repository as Grafana alert rules the product owner imports. |
 
 ### 2.7 Configuration, secrets, and the health check
 
@@ -266,7 +266,11 @@ Until the beta there are two environments
   client has its first release (WF3).
 - The backend image is published to GitHub Container Registry for
   every release tag; a client's `compose.yaml` runs the image of the
-  release its pinned contract came from.
+  release its pinned contract came from. A backend release tag is
+  `v<major>.<minor>.<patch>`, starting at `v0.1.0` and staying at `0.x`
+  until the MVP launches; the image carries the tag as its release
+  version. The package is public, as the repository is, so Render
+  pulls it without credentials.
 - A failing migration stops the deploy and the previous version keeps
   serving. Until the beta, Render's pre-deploy step is not available on
   the free instance, so the instance's start command runs the
@@ -593,6 +597,7 @@ line endings, because the work runs on macOS and on Windows
 | Seed data is loaded by one seed command to which each module adds its own part | One seed script written now for the whole seed trip; no seed until EPIC-02 | Decided by the product owner during F11. The tables of the seed trip come with EPIC-01 and EPIC-02, and a module that owns its seed keeps it in step with its own migrations. |
 | Until the Web client has a release, the backend's end-to-end smoke set is HTTP tests against the `compose.yaml` stack | Playwright through the Web client now; a `curl` step in CI | Decided by the product owner during F11. There is no Web release to drive yet, and tests in `tests/e2e/` go through the failing-first and test-lock checks like any other test. |
 | Until the beta, the instance's start command runs the migrations before the three processes | Render's pre-deploy step on a paid Starter instance (about 7 USD a month); a GitHub Actions job that migrates before it calls Render's deploy hook | Decided by the product owner during F11. Render's pre-deploy step is for paid instances only. A failing migration still keeps the previous version serving, since the new instance never passes the health check, and the production database secret stays on Render alone. |
+| Backend release tags are `v0.1.0` and on; the GitHub Container Registry package is public; the error-rate alert fires above 5% `5xx` over 5 minutes and the outbox alert after 10 minutes with an unpublished event | A `backend-v` prefix; a private package with a read token on Render; 1% and 5 minutes | Decided by the product owner during F11. The repository is already public, so a public image shows nothing new and needs no token to renew; with one or two users, a lower threshold would fire on a single failed request after the free instance wakes. |
 | Two environments until the beta: local in Docker, and production | A preview per pull request and a staging environment from Phase 1 | A team of two reviews in CI and locally; production has no real users before the beta. It saves the Render Pro plan and a second server to keep running. Staging is added before the beta. |
 | Mobile has two flavors; mock mode is a build setting | One flavor per environment, and one for mock | A flavor is needed only to install two apps on one phone |
 | Sentry takes errors from the backend, Web, and Mobile; Grafana Cloud takes traces, metrics, and alerts; both on free plans | Sentry alone; Google Cloud Observability with Firebase Crashlytics; a self-hosted stack | Both take OpenTelemetry and need no payment card. Sentry has SDKs for all three clients with release tags, and Grafana alerts on P95, job age, and the outbox. |
@@ -748,3 +753,4 @@ no two machines change the same code repository.
 | 3.7 | 2026-11-30 | Section 2.8, as the product owner decided during F11: Render's free Postgres is deleted about six weeks after it is created, so until the beta production PostgreSQL is a Supabase project on the free plan, reached through the session pooler, with a weekly `pg_dump` (ADR-0008); the worker's stop grace period is longer than its 20 seconds of waiting for jobs; the Web static site is added by WF3. One decision added to 5.1. |
 | 3.8 | 2026-11-30 | Section 2.8, as the product owner decided during F11: seed data is loaded by `python -m app.seed`, run by `compose.yaml` after the migrations, to which each module adds its own seed (EPIC-01 the users, EPIC-02 the seed trip); until the Web client has a release, the backend's end-to-end smoke set is HTTP tests in `tests/e2e/` against the stack, run by the CI job `e2e-smoke`. Two decisions added to 5.1. |
 | 3.9 | 2026-11-30 | Section 2.8, as the product owner decided during F11: Render's pre-deploy step is for paid instances only, so until the beta the instance's start command runs the migrations before the three processes, and a failing migration still keeps the previous version serving; free Key Value loses its data on a restart, which loses no work. One decision added to 5.1. |
+| 3.10 | 2026-11-30 | Sections 2.6 and 2.8, as the product owner decided during F11: backend release tags are `v0.1.0` and on, and the image carries the tag as its release version; the GitHub Container Registry package is public; the error-rate alert fires above 5% `5xx` over 5 minutes and the outbox alert after 10 minutes with an unpublished event. One decision added to 5.1. |
