@@ -3,7 +3,7 @@
 **Document type:** Product Requirements Document\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 1.18\
+**Version:** 1.19\
 **Platforms:** Web, iOS, Android, Desktop (macOS, Windows, Linux)\
 **Languages:** Vietnamese and English, following the device language\
 **Page version:** [TripMate PRD artifact](https://claude.ai/artifact/Jk5fPQpKv96euPj6Kw124U)
@@ -170,7 +170,8 @@ Why the scope looks like this, and which options were set aside, is in
 | AUTH-03 | Users can view and edit their profile.       | P0       |
 | AUTH-04 | Users can set a display name and avatar.     | P1       |
 | AUTH-05 | Social sign-in is supported: Google and Sign in with Apple. | P1 |
-| AUTH-06 | Users who signed up with email and password can reset a forgotten password by email. | P1 |
+| AUTH-06 | Users who signed up with email and password can reset a forgotten password by email. | P0 |
+| AUTH-07 | Users who signed up with email and password are asked to verify their email; until they do, nothing is blocked. | P0 |
 
 **Acceptance criteria**
 
@@ -188,9 +189,6 @@ Why the scope looks like this, and which options were set aside, is in
 
 **Password reset (AUTH-06)**
 
-AUTH-06 is planned for after the MVP. Until then a user who forgets
-their password signs in with Google or Apple, if their account uses it.
-
 - The user asks for a reset link by entering their email.
 - The response is the same whether or not an account exists for that
   email, so the screen never reveals who has an account.
@@ -198,6 +196,16 @@ their password signs in with Google or Apple, if their account uses it.
 - Setting a new password signs the user out of their other sessions.
 - An account created with Google or Apple sign-in has no TripMate
   password; the reset screen points the user to that sign-in.
+
+**Email verification (AUTH-07)**
+
+- After registering, the user gets an email with a link that verifies
+  the address.
+- The user is signed in at once and can use everything before
+  verifying; the profile shows that the email is not verified and can
+  send the link again.
+- A Google or Apple account is linked only to a verified email
+  (AUTH-05).
 
 ### FR-02 -- Trip Management
 
@@ -947,8 +955,8 @@ How each group of requirements is measured. The metrics are defined in
 | Section 6: Web, Mobile, Desktop | None in the MVP; a metric is chosen after the MVP |
 | All of the above | Successfully Organized Trips (North Star); repeat trip creation rate |
 
-FR-09 (Trip Summary and Memories) and AUTH-06 (password reset) are
-planned for after the MVP and have no metric yet.
+FR-09 (Trip Summary and Memories) is planned for after the MVP and has
+no metric yet.
 
 ## 10. Resolved Product Decisions
 
@@ -960,6 +968,7 @@ planned for after the MVP and have no metric yet.
 | Can Members edit confirmed Itinerary items, or must they propose changes? | While the trip is Confirmed, changes need a Proposal; in other states Members edit directly ([ADR-0002](docs/adr/0002-equal-rights-for-members.md)). |
 | Who can confirm group decisions? | Nobody alone: a majority of current Members ([ADR-0002](docs/adr/0002-equal-rights-for-members.md)). |
 | Can an Expense be edited after settlement has started? | Yes, by any Member; Balances are recalculated and the change is audited. |
+| Is password reset in the MVP, and is the email verified? | Yes: password reset by email (AUTH-06) and an email verification that never blocks the user (AUTH-07) are P0, so no beta user is stuck without a way back in. |
 | What is the policy for currency precision and rounding? | One currency per trip in smallest units; remainders by join order ([ADR-0001](docs/adr/0001-single-currency-and-rounding.md)). |
 | How long do Invitation links remain valid? | 7 days; revocable and regenerable by the Owner. The code and QR code share the same expiry. |
 | How can friends join? | With the Invitation link, the 8-character code, or the QR code; all three are the same Invitation. |
@@ -1031,3 +1040,4 @@ planned for after the MVP and have no metric yet.
 | 1.16 | 2026-11-19 | Desktop also ships for Linux in the MVP, as an AppImage and a `.deb` package: the platforms, the Desktop client, DESK-07, its acceptance criteria, Compatibility, desktop tests, and dependencies name Linux. A new table gives the Linux limits for the tray icon (DESK-04), the global shortcut (DESK-05), and updates and signing (DESK-07). Section 10 records the decision. |
 | 1.17 | 2026-11-19 | AUTH-05: social sign-in is Google and Sign in with Apple, shipped together and offered on every client, as App Store Review Guideline 4.8 requires. The password reset rules cover accounts created with Apple. |
 | 1.18 | 2026-11-19 | Trip time zone (FR-02): the start and end dates, and every date TripMate acts on, are read in the time zone of the place the group departs from and returns to, taken from the device of the Member who creates the trip. Times in the Itinerary and the Day window are local times at the place. Section 10 records the decision. |
+| 1.19 | 2026-11-30 | AUTH-06 (password reset by email) moves to P0, in the MVP. New AUTH-07 (P0): users verify their email, and nothing is blocked until they do. Section 9 no longer lists AUTH-06 as after the MVP; section 10 records the decision. |

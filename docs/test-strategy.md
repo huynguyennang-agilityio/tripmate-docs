@@ -3,7 +3,7 @@
 **Document type:** Test Strategy and AI Evaluation Plan\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 1.5\
+**Version:** 1.6\
 **Stage:** 4. SOW / Planning\
 **Page version:** [TripMate Test Strategy artifact](https://claude.ai/artifact/9ES7U3oo9wzvNqkkpafWx9)
 
@@ -146,10 +146,12 @@ when they get one.
 
 | Requirement | What the tests prove | Levels |
 |-------------|----------------------|--------|
-| AUTH-01 register and sign in | A password is stored only as an Argon2id hash; sign-in and sign-up attempts are rate limited | U, I, A |
-| AUTH-02 sessions | A refresh token is replaced at every use; presenting a replaced one revokes the session; signing out ends the session at once; a user can list and end other devices | I, A |
+| AUTH-01 register and sign in | A password is stored only as an Argon2id hash and has 10 to 128 characters; sign-in and sign-up attempts are rate limited | U, I, A |
+| AUTH-02 sessions | A refresh token is replaced at every use; presenting a replaced one revokes the session, except within 30 seconds from the same device; a session ends 180 days after sign-in; signing out ends the session at once; a user can list and end other devices | I, A |
 | AUTH-03 profile | A user reads and edits only their own profile | A |
-| Acceptance: protected data | Every endpoint except sign-up, sign-in, refresh, and the health check refuses a missing, expired, or forged token. The test is generated from the contract, so a new endpoint is covered without anyone remembering. | A |
+| AUTH-06 password reset | A reset request gives the same answer whether or not the account exists and is rate limited; a link works once for 30 minutes; a new password ends every session; the whole reset works on Web, and from Mobile by hand | A, I, S, E, M |
+| AUTH-07 email verification | Registering sends a verification email without blocking the user; the link marks the email verified | I, A, S |
+| Acceptance: protected data | Every endpoint except the public ones (sign-up, sign-in, refresh, password reset, email verification) and the health check refuses a missing, expired, or forged token. The test is generated from the contract, so a new endpoint is covered without anyone remembering. | A |
 
 ### 5.2 FR-02, trips and membership
 
@@ -293,7 +295,7 @@ Rows marked M are checked by hand in journeys J3 and J4 of section 6.
 
 | Item | Why | What happens instead |
 |------|-----|----------------------|
-| P1 and P2 requirements: AUTH-04 to AUTH-06, COL-04, COL-06, COL-07, AI-05 to AI-08, AI-10, ITN-05, BOOK-05, BOOK-07, BOOK-08, EXP-06, EXP-11, FR-09, RDY-07, RDY-08 | Not built yet | A requirement gets its row in the change that schedules it into a phase |
+| P1 and P2 requirements: AUTH-04, AUTH-05, COL-04, COL-06, COL-07, AI-05 to AI-08, AI-10, ITN-05, BOOK-05, BOOK-07, BOOK-08, EXP-06, EXP-11, FR-09, RDY-07, RDY-08 | Not built yet | A requirement gets its row in the change that schedules it into a phase |
 | "The UI clearly distinguishes messages, Proposals, and Decisions"; "saving a booking does not imply a purchase"; Nudge wording that suggests and names nobody | A judgement about design and wording | The design review of each epic, a wording review of the translation files, and the usability sessions |
 | Installers on clean machines; store builds | Needs a clean, real machine | A release check with a checklist, at every release |
 | The journeys on Mobile and on Desktop, and the three clients side by side: J1 on Mobile, J3, J4 | Three automation stacks are more than a small team can keep green in 13 weeks, and they would prove little more: the rules are tested in the backend, the contract keeps the clients in step, and Desktop wraps the Web build | Run by hand with a checklist at the end of each phase and before a release. Automating them is planned for after the MVP. |
@@ -504,3 +506,4 @@ proved.
 | 1.3 | 2026-11-20 | No preview environments: the end-to-end smoke set runs in CI against the local stack in Docker, and the nightly runs are in CI. Staging exists from the beta (Phase 7); until then the journeys run by hand use the local stack. |
 | 1.4 | 2026-11-23 | Follows the new development flow: a card's tests are written before the code from the test cases in its epic spec (section 1, section 9); every pull request runs the flow checks, and mutation testing when a rule file changes (section 4, decision in 10.1); the product owner reviews High-risk cards only (section 4 diagram). |
 | 1.5 | 2026-11-23 | The product owner answered two Phase 0 questions, now decisions in 10.1: supported versions (the last two major versions of iOS and the browsers; Android 10 and later), and the model that judges rubric items (a stronger Claude model than the assistant's, named in the EPIC-04 spec). Until the beta the full AI evaluation runs when the assistant changes and before a release, not nightly (sections 2, 4, 7.4), to stay within the monthly cost limit. |
+| 1.6 | 2026-11-30 | Section 5.1: AUTH-06 and AUTH-07 are in the MVP and get their rows; AUTH-01 and AUTH-02 follow the EPIC-01 spec as reviewed. Section 5.12 no longer lists AUTH-06. |

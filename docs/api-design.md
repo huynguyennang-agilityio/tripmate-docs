@@ -3,7 +3,7 @@
 **Document type:** API Design\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 1.9\
+**Version:** 1.10\
 **Stage:** 3. UI/UX & Software Architecture Design\
 **Page version:** [TripMate API Design artifact](https://claude.ai/artifact/RNMJoX3cpUfRNwMYutf8Tf)
 
@@ -46,7 +46,7 @@ that the backend generates and publishes to `tripmate-contracts`
 | Authentication | `Authorization: Bearer <access token>` on every request except sign-up, sign-in, refresh, and the health check, `GET /v1/health` ([security.md](security.md)) |
 | Device | `X-Device-Id: <uuid>` on every request, created once per install; used for rate limits and session names only |
 | Request ID | The server returns `X-Request-Id` on every response; clients send it when reporting a problem |
-| Idempotency | `Idempotency-Key: <uuid>` required on every `POST` that creates a record; the key is made once per user action and reused on retry ([data-model.md](data-model.md), section 6.3). Sign-in and refresh take no key: a repeated sign-in replaces the device's session, and a repeated refresh is refused ([EPIC-01 spec](specs/epic-01/spec.md), section 5.1). |
+| Idempotency | `Idempotency-Key: <uuid>` required on every `POST` that creates a record; the key is made once per user action and reused on retry ([data-model.md](data-model.md), section 6.3). Sign-in, refresh, the password reset confirm, and email verification take no key: a repeated sign-in replaces the device's session, a repeated refresh is answered as a retry or refused, a used reset link is refused, and verifying twice changes nothing ([EPIC-01 spec](specs/epic-01/spec.md), section 5.1). |
 | Concurrency | Records that Members edit carry a version ([data-model.md](data-model.md), section 3), returned in `ETag`. `PATCH`, `PUT`, and `DELETE` on such a record send `If-Match`: a missing one returns `428 request.version_required`, a stale one returns `409 conflict.stale_version` with the current record. Records with no version take no `If-Match`, because only the caller changes them or repeating the request gives the same result: the caller's own profile, session, and Vote; a membership; the Invitation; a Saved place; an Idea draft; a Gap acknowledgement or snooze. |
 | Money | `{ "amount": 3000000, "currency": "VND" }`; `amount` is an integer in the smallest unit of the Trip currency |
 | Dates and times | ISO 8601. Trip dates as `YYYY-MM-DD`, read in the trip's time zone; Day window and planned times as `HH:MM`, local time at the place; moments in UTC with `Z`. A time zone is an IANA name such as `Asia/Ho_Chi_Minh` |
@@ -72,6 +72,8 @@ written from `/v1/trips/{tripId}`.
 | `POST /v1/auth/logout` | End this session | AUTH-02 |
 | `GET /v1/auth/sessions`, `DELETE /v1/auth/sessions/{id}`, `POST /v1/auth/sessions/end-others` | List and end signed-in devices; end every device except this one | AUTH-02 |
 | `GET /v1/me`, `PATCH /v1/me` | Read and edit the profile | AUTH-03, AUTH-04 |
+| `POST /v1/auth/password-reset`, `POST /v1/auth/password-reset/confirm` | Ask for a reset link; set a new password with the link's token | AUTH-06 |
+| `POST /v1/auth/email-verification`, `POST /v1/me/email-verification/resend` | Verify the email with the link's token; send the link again | AUTH-07 |
 | `GET /v1/me/readiness-summary` | Open Gaps across the user's trips, for the Desktop tray | DESK-04 |
 
 Register and sign-in name the client kind in the body: `web`, `mobile`,
@@ -191,7 +193,7 @@ out of the body ([security.md](security.md), section 2.1).
 | `403` | The caller can see the trip but may not do this | `trip.owner_only`, `trip.former_member_read_only` |
 | `404` | The record does not exist, or the caller may not see the trip | `trip.not_found`, `invitation.not_found` |
 | `409` | The request conflicts with the current state | `conflict.stale_version`, `proposal.already_closed`, `trip.currency_locked` |
-| `410` | The thing existed but is no longer usable | `invitation.expired`, `invitation.revoked` |
+| `410` | The thing existed but is no longer usable | `invitation.expired`, `invitation.revoked`, `auth.link_expired` |
 | `422` | The request is valid but a business rule refuses it | `trip.member_limit_reached`, `trip.owner_must_transfer`, `itinerary.confirmed_needs_proposal` |
 | `428` | `If-Match` is missing on a change to a record that has a version | `request.version_required` |
 | `429` | A rate limit or quota is reached; `Retry-After` says when to try again | `rate.limited`, `assistant.quota_reached` |
@@ -325,3 +327,4 @@ they depend on each other). Everything they must agree on lives in
 | 1.7 | 2026-11-23 | Follows the decisions of the EPIC-01 spec: sign-in and refresh take no `Idempotency-Key` (section 2), and register and sign-in name the client kind in the body (section 3.1). |
 | 1.8 | 2026-11-23 | Section 6: the translation source is one file per area in each language. |
 | 1.9 | 2026-11-26 | Section 4.1, as card F4 builds it: the field codes `request.field_missing` and `request.field_invalid` and how `field` is named, the request ID, `500 server.error`, and the codes for an unknown route and a wrong method. |
+| 1.10 | 2026-11-30 | Section 2: the endpoints that take no `Idempotency-Key`. Section 3.1: the password reset and email verification endpoints, and section 4.2: `410 auth.link_expired`, following the EPIC-01 spec. |

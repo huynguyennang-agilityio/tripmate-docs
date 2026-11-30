@@ -64,13 +64,14 @@ TripMate runs its own authentication inside the `identity` module of
 
 | Part | Design |
 |------|--------|
-| Sign-up and sign-in | Email and password (AUTH-01). Passwords hashed with Argon2id, at least 10 characters, checked against a list of common passwords. |
+| Sign-up and sign-in | Email and password (AUTH-01). Passwords hashed with Argon2id, 10 to 128 characters, checked against a list of common passwords. The length is checked before hashing, so a very long password cannot load the server. |
 | Social sign-in (P1) | Google through OpenID Connect, and Sign in with Apple, whose ID token the backend verifies the same way (AUTH-05). The two ship together on every client, as App Store Review Guideline 4.8 requires. An existing account is linked only when the provider reports the email as verified and it matches; an Apple sign-in that hides the email behind a relay address creates a new account. |
 | Access token | Signed JWT (EdDSA), 15 minutes, holding only the user ID and session ID. Membership and roles are never read from the token; they are loaded per request. |
-| Refresh token | 256 random bits, opaque, stored as a hash in `sessions`, valid 30 days, replaced at every use. Presenting a refresh token that was already replaced revokes the whole session, because it means the token was copied. |
-| Sessions | One row per signed-in device. Signing out ends that session; "sign out other devices" ends the rest. A password change or reset (AUTH-06) ends every other session. |
+| Refresh token | 256 random bits, opaque, stored as a hash in `sessions`, valid 30 days, replaced at every use. Presenting a refresh token that was already replaced revokes the whole session, because it means the token was copied. The one exception is a retry after a lost response: the replaced token presented again within 30 seconds, from the same device ID, gets a new pair. |
+| Sessions | One row per user and signed-in device. A session ends after 30 days with no refresh, and 180 days after sign-in however often it is refreshed. Signing out ends that session; "sign out other devices" ends the rest. A password reset (AUTH-06) ends every session. |
 | Signing keys | Held in the secret store; rotated by publishing the new public key next to the old one until old tokens expire. |
-| Password reset (after the MVP) | Single-use token, valid 30 minutes, stored as a hash, sent by email; the same response whether or not the account exists (AUTH-06). |
+| Password reset | Single-use token of 256 random bits, valid 30 minutes, stored as a hash, sent by email through Resend; the same response, in the same time, whether or not the account exists; setting a new password signs nobody in (AUTH-06). |
+| Email verification | Sent at sign-up with a token made and stored the same way, valid 7 days; it never blocks the user (AUTH-07). Social sign-in links only a verified email. |
 
 ### 2.1 Where each client keeps its tokens
 
@@ -101,6 +102,8 @@ restore from bringing the token back.
 |------|-------------------------------------|----------|
 | Sign-in attempts | 10 per 15 minutes | Email, and IP address |
 | Sign-up | 5 per hour | IP address |
+| Password reset emails | 3 per hour, past which the answer is the same and nothing is sent; 10 requests per hour, then `429` | Email; IP address |
+| Verification email sent again | 3 per hour | User |
 | Invitation code attempts | 10 failed per hour | User, and device ID (PRD FR-02) |
 | Assistant requests | Daily quota | User, and trip |
 | Place search | Per minute and per day | User |
@@ -197,6 +200,7 @@ They follow the "Rights at a glance" table in the PRD.
 | Anthropic Claude | Trip destination, dates, group size, Budget, preferences, Itinerary, Saved places, and, for idea capture, recent discussion messages with display names | Email addresses, money records, booking references, files |
 | Google Maps Platform | Place search text, place IDs, coordinates of Itinerary items | Anything about Members |
 | Cloudflare R2 | The stored files | Who the files belong to; file names are random keys |
+| Resend | The email address, the display name, and the link of a password reset or email verification | Anything about trips |
 | Hosting provider | All data, as the operator of the servers | -- |
 
 - Each provider is used only for its task, under its business terms.
@@ -213,6 +217,7 @@ the assistant are in section 6.
 | Threat | Example | Control |
 |--------|---------|---------|
 | Take over an account | Guessing a password; reusing a stolen refresh token | Argon2id, sign-in rate limits, rotating refresh tokens with reuse detection, session list with sign-out |
+| Take over an account through a reset | Asking for a reset of someone else's email; using an old or leaked link | The link goes only to the account's email, works once for 30 minutes, is stored as a hash, and makes no session; the answer never says whether the account exists |
 | Read a trip without being a Member | Changing `tripId` in a request | Guard loads membership per request; `404` for any trip the caller cannot see; authorization tests |
 | Join a trip without an invitation | Trying many Invitation codes | 8 characters from 31 symbols, per-user and per-device limits, 7-day expiry, revoke |
 | Read more as a Former member | Calling a booking endpoint after leaving | `money.read_own` covers money reads only, and ends at a zero Balance |
@@ -241,4 +246,4 @@ the assistant are in section 6.
 | 1.1 | 2026-11-19 | Shorter: the What Is Protected table is removed, because every asset appears in Threats and Controls. Three threat rows are removed: a doubled Expense and an overwritten change are integrity rules owned by api-design.md, and the assistant threats are in section 6. Sections renumbered. |
 | 1.2 | 2026-11-19 | Status: Approved. The product owner approved the document; no content changes. |
 | 1.3 | 2026-11-19 | Social sign-in is Google and Sign in with Apple, shipped together on every client (App Store Review Guideline 4.8); the account linking rule covers Apple's relay email. |
-| 1.4 | 2026-11-30 | Section 2.1: Mobile keeps the refresh token so that deleting the app deletes it. iOS uses a file in the app's sandbox with Data Protection `complete`, excluded from backup, instead of the Keychain, whose items outlive the app; Android keeps `flutter_secure_storage` and excludes it from Auto Backup. |
+| 1.4 | 2026-11-30 | Follows the EPIC-01 spec as reviewed with the product owner. Section 2: passwords of 10 to 128 characters; a replaced refresh token presented again within 30 seconds from the same device gets new tokens; sessions end 180 days after sign-in; password reset is in the MVP through Resend, and email verification never blocks the user. Section 2.1: Mobile keeps the refresh token so that deleting the app deletes it; iOS uses a file in the app's sandbox with Data Protection `complete`, excluded from backup, instead of the Keychain, whose items outlive the app; Android keeps `flutter_secure_storage` and excludes it from Auto Backup. Section 2.2: limits for reset and verification emails. Sections 7 and 8: Resend, and account takeover through a reset. |
