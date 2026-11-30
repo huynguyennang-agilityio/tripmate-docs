@@ -3,7 +3,7 @@
 **Document type:** Epic Spec\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 3.10\
+**Version:** 3.11\
 **Stage:** 2--4, epic level\
 **Epic:** EPIC-11, first part, Phase 1\
 **Page version:** [TripMate EPIC-11 Spec artifact](https://claude.ai/artifact/U3abYrK3zy9Fm2CaQETpT2)
@@ -237,6 +237,13 @@ How it is built:
   version when PostgreSQL and Redis answer, or `503
   server.unavailable`. Render uses it to decide when an instance takes
   traffic.
+- The setting `APP_ENV` is `local` (the default) or `production`;
+  `render.yaml` sets `production`. In production, `SENTRY_DSN`,
+  `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`, and
+  `ACCESS_TOKEN_PUBLIC_KEYS` are required: a missing one stops start-up
+  and names the setting, so a deploy without them never passes the
+  health check and the previous version keeps serving. Locally and in
+  tests they stay optional.
 
 ### 2.8 Environments
 
@@ -598,6 +605,7 @@ line endings, because the work runs on macOS and on Windows
 | Until the Web client has a release, the backend's end-to-end smoke set is HTTP tests against the `compose.yaml` stack | Playwright through the Web client now; a `curl` step in CI | Decided by the product owner during F11. There is no Web release to drive yet, and tests in `tests/e2e/` go through the failing-first and test-lock checks like any other test. |
 | Until the beta, the instance's start command runs the migrations before the three processes | Render's pre-deploy step on a paid Starter instance (about 7 USD a month); a GitHub Actions job that migrates before it calls Render's deploy hook | Decided by the product owner during F11. Render's pre-deploy step is for paid instances only. A failing migration still keeps the previous version serving, since the new instance never passes the health check, and the production database secret stays on Render alone. |
 | Backend release tags are `v0.1.0` and on; the GitHub Container Registry package is public; the error-rate alert fires above 5% `5xx` over 5 minutes and the outbox alert after 10 minutes with an unpublished event | A `backend-v` prefix; a private package with a read token on Render; 1% and 5 minutes | Decided by the product owner during F11. The repository is already public, so a public image shows nothing new and needs no token to renew; with one or two users, a lower threshold would fire on a single failed request after the free instance wakes. |
+| In production (`APP_ENV=production`), `SENTRY_DSN`, the two `OTEL_EXPORTER_OTLP_*` settings, and `ACCESS_TOKEN_PUBLIC_KEYS` are required at start-up | Optional everywhere, with the steps in the operations notes; `ACCESS_TOKEN_PUBLIC_KEYS` optional until EPIC-01 | Decided by the product owner during F11 review, settling the two open rows above. Without the OpenTelemetry settings no metric leaves the process and every alert stays silent, and without a key no signed-in route can work; a deploy that misses one is stopped by the health check instead. |
 | Two environments until the beta: local in Docker, and production | A preview per pull request and a staging environment from Phase 1 | A team of two reviews in CI and locally; production has no real users before the beta. It saves the Render Pro plan and a second server to keep running. Staging is added before the beta. |
 | Mobile has two flavors; mock mode is a build setting | One flavor per environment, and one for mock | A flavor is needed only to install two apps on one phone |
 | Sentry takes errors from the backend, Web, and Mobile; Grafana Cloud takes traces, metrics, and alerts; both on free plans | Sentry alone; Google Cloud Observability with Firebase Crashlytics; a self-hosted stack | Both take OpenTelemetry and need no payment card. Sentry has SDKs for all three clients with release tags, and Grafana alerts on P95, job age, and the outbox. |
@@ -754,3 +762,4 @@ no two machines change the same code repository.
 | 3.8 | 2026-11-30 | Section 2.8, as the product owner decided during F11: seed data is loaded by `python -m app.seed`, run by `compose.yaml` after the migrations, to which each module adds its own seed (EPIC-01 the users, EPIC-02 the seed trip); until the Web client has a release, the backend's end-to-end smoke set is HTTP tests in `tests/e2e/` against the stack, run by the CI job `e2e-smoke`. Two decisions added to 5.1. |
 | 3.9 | 2026-11-30 | Section 2.8, as the product owner decided during F11: Render's pre-deploy step is for paid instances only, so until the beta the instance's start command runs the migrations before the three processes, and a failing migration still keeps the previous version serving; free Key Value loses its data on a restart, which loses no work. One decision added to 5.1. |
 | 3.10 | 2026-11-30 | Sections 2.6 and 2.8, as the product owner decided during F11: backend release tags are `v0.1.0` and on, and the image carries the tag as its release version; the GitHub Container Registry package is public; the error-rate alert fires above 5% `5xx` over 5 minutes and the outbox alert after 10 minutes with an unpublished event. One decision added to 5.1. |
+| 3.11 | 2026-11-30 | Section 2.7, as the product owner decided during F11 review: a new setting `APP_ENV` (`local` or `production`); in production `SENTRY_DSN`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`, and `ACCESS_TOKEN_PUBLIC_KEYS` are required at start-up. One decision added to 5.1. |
