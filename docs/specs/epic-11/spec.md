@@ -3,7 +3,7 @@
 **Document type:** Epic Spec\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 3.8\
+**Version:** 3.9\
 **Stage:** 2--4, epic level\
 **Epic:** EPIC-11, first part, Phase 1\
 **Page version:** [TripMate EPIC-11 Spec artifact](https://claude.ai/artifact/U3abYrK3zy9Fm2CaQETpT2)
@@ -267,8 +267,18 @@ Until the beta there are two environments
 - The backend image is published to GitHub Container Registry for
   every release tag; a client's `compose.yaml` runs the image of the
   release its pinned contract came from.
-- Migrations run in production as Render's pre-deploy step; a failing
-  migration stops the deploy and the previous version keeps serving.
+- A failing migration stops the deploy and the previous version keeps
+  serving. Until the beta, Render's pre-deploy step is not available on
+  the free instance, so the instance's start command runs the
+  migrations first and then starts the three processes: when the
+  migrations fail, the process exits, the new instance never passes the
+  health check, and Render keeps the previous one serving. From the
+  beta, on a paid instance, the migrations run as Render's pre-deploy
+  step.
+- Free Key Value keeps its data in memory only and loses it when Render
+  restarts it. Nothing is lost for good: the outbox and due work live
+  in PostgreSQL, and the publisher and the scheduler enqueue them again
+  (section 2.5).
 - A rollback is a redeploy of the previous image.
 - Until the beta, production has no point-in-time recovery and stops
   for a few seconds at each deploy. The three processes still start
@@ -582,6 +592,7 @@ line endings, because the work runs on macOS and on Windows
 | Until the beta, production PostgreSQL is a Supabase project on the free plan, reached through the session pooler | Render Postgres free; Render Postgres Basic; Neon free | Decided by the product owner during F11 ([ADR-0008](../../adr/0008-production-postgres-on-supabase-until-the-beta.md)). Render's free database is deleted about six weeks after it is created, Render's paid one takes most of the 10 USD limit, and Neon's 100 compute-hours run out mid-month if the instance stays awake. |
 | Seed data is loaded by one seed command to which each module adds its own part | One seed script written now for the whole seed trip; no seed until EPIC-02 | Decided by the product owner during F11. The tables of the seed trip come with EPIC-01 and EPIC-02, and a module that owns its seed keeps it in step with its own migrations. |
 | Until the Web client has a release, the backend's end-to-end smoke set is HTTP tests against the `compose.yaml` stack | Playwright through the Web client now; a `curl` step in CI | Decided by the product owner during F11. There is no Web release to drive yet, and tests in `tests/e2e/` go through the failing-first and test-lock checks like any other test. |
+| Until the beta, the instance's start command runs the migrations before the three processes | Render's pre-deploy step on a paid Starter instance (about 7 USD a month); a GitHub Actions job that migrates before it calls Render's deploy hook | Decided by the product owner during F11. Render's pre-deploy step is for paid instances only. A failing migration still keeps the previous version serving, since the new instance never passes the health check, and the production database secret stays on Render alone. |
 | Two environments until the beta: local in Docker, and production | A preview per pull request and a staging environment from Phase 1 | A team of two reviews in CI and locally; production has no real users before the beta. It saves the Render Pro plan and a second server to keep running. Staging is added before the beta. |
 | Mobile has two flavors; mock mode is a build setting | One flavor per environment, and one for mock | A flavor is needed only to install two apps on one phone |
 | Sentry takes errors from the backend, Web, and Mobile; Grafana Cloud takes traces, metrics, and alerts; both on free plans | Sentry alone; Google Cloud Observability with Firebase Crashlytics; a self-hosted stack | Both take OpenTelemetry and need no payment card. Sentry has SDKs for all three clients with release tags, and Grafana alerts on P95, job age, and the outbox. |
@@ -736,3 +747,4 @@ no two machines change the same code repository.
 | 3.6 | 2026-11-30 | Section 2.5, as the product owner decided during F9: each handler re-checks the database and the platform keeps no record of the jobs it ran; the queue is a Redis stream with acknowledgement after the job and retry with backoff; jobs and handlers get a 60-second timeout and 5 attempts unless they set their own, up to 300 seconds and 10 retries. Three decisions added to 5.1. |
 | 3.7 | 2026-11-30 | Section 2.8, as the product owner decided during F11: Render's free Postgres is deleted about six weeks after it is created, so until the beta production PostgreSQL is a Supabase project on the free plan, reached through the session pooler, with a weekly `pg_dump` (ADR-0008); the worker's stop grace period is longer than its 20 seconds of waiting for jobs; the Web static site is added by WF3. One decision added to 5.1. |
 | 3.8 | 2026-11-30 | Section 2.8, as the product owner decided during F11: seed data is loaded by `python -m app.seed`, run by `compose.yaml` after the migrations, to which each module adds its own seed (EPIC-01 the users, EPIC-02 the seed trip); until the Web client has a release, the backend's end-to-end smoke set is HTTP tests in `tests/e2e/` against the stack, run by the CI job `e2e-smoke`. Two decisions added to 5.1. |
+| 3.9 | 2026-11-30 | Section 2.8, as the product owner decided during F11: Render's pre-deploy step is for paid instances only, so until the beta the instance's start command runs the migrations before the three processes, and a failing migration still keeps the previous version serving; free Key Value loses its data on a restart, which loses no work. One decision added to 5.1. |
