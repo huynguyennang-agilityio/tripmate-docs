@@ -3,7 +3,7 @@
 **Document type:** Software Architecture Document\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 1.14\
+**Version:** 1.15\
 **Stage:** 3. UI/UX & Software Architecture Design\
 **Page version:** [TripMate Software Architecture artifact](https://claude.ai/artifact/JQa8y2nWNf9HWzzdtJ9ZiB)
 
@@ -456,8 +456,12 @@ containers of section 3: at least two API instances behind the
 platform's HTTPS load balancer, one worker, and one scheduler.
 
 Until the beta, production is smaller: one instance runs the API, the
-worker, and the scheduler together, and PostgreSQL and Redis use
-Render's free plans, with no point-in-time recovery. One or two people
+worker, and the scheduler together, Redis uses Render's free Key Value
+plan, and PostgreSQL is a Supabase project on the free plan in
+Singapore, with no point-in-time recovery
+([ADR-0008](adr/0008-production-postgres-on-supabase-until-the-beta.md)).
+Render's free Postgres is deleted about six weeks after it is created,
+so it cannot hold the data until the beta. One or two people
 use it, and the monthly cost limit is 10 USD
 ([mvp-roadmap.md](../mvp-roadmap.md), section 3). The setup of this
 section is in place before the beta
@@ -600,6 +604,7 @@ tripmate/
 |----------|------------------------|-----|
 | Authentication built into the backend, with rotating refresh tokens | A hosted identity service (Supabase Auth, Clerk, Auth0) | [ADR-0005](adr/0005-authentication-built-into-the-backend.md) |
 | Render, a managed PaaS, in Singapore | AWS from the start; a self-managed server; Railway; DigitalOcean App Platform | No: reversible, since the backend ships as a container |
+| Until the beta, production PostgreSQL on Supabase's free plan | Render Postgres free, which is deleted after about six weeks; Render Postgres Basic, most of the 10 USD limit; Neon free, whose compute-hours run out mid-month | [ADR-0008](adr/0008-production-postgres-on-supabase-until-the-beta.md) |
 | Taskiq for background jobs | Celery, which runs jobs as synchronous functions; SAQ | No: a job is a plain `async` function, so another library changes only the worker entry point |
 | Anthropic Claude through LangChain | OpenAI, Google Gemini | No: models are configuration |
 | Google Maps Platform behind a provider interface | Goong, Mapbox | [ADR-0006](adr/0006-google-maps-platform-behind-a-provider-interface.md) |
@@ -641,3 +646,4 @@ the table.
 | 1.12 | 2026-11-23 | Section 7: the translation source is one file per area in each language. |
 | 1.13 | 2026-11-26 | Section 11: the backend pins a `tripmate-contracts` commit by its SHA for the error code text check (card F4), until CT2 adds tags. |
 | 1.14 | 2026-11-30 | Following the EPIC-01 spec: Resend sends password reset and email verification emails, now in the MVP (sections 2, 10, and 12.1); the open question on the email service is closed, and account deletion is needed before the App Store submission (section 12.2). |
+| 1.15 | 2026-11-30 | Sections 9.1 and 12.1, as the product owner decided during F11: until the beta, production PostgreSQL is a Supabase project on the free plan in Singapore, because Render's free Postgres is deleted about six weeks after it is created ([ADR-0008](adr/0008-production-postgres-on-supabase-until-the-beta.md)). Redis stays on Render's free Key Value plan. |
