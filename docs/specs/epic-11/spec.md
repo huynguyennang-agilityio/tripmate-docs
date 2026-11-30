@@ -3,7 +3,7 @@
 **Document type:** Epic Spec\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 3.12\
+**Version:** 3.13\
 **Stage:** 2--4, epic level\
 **Epic:** EPIC-11, first part, Phase 1\
 **Page version:** [TripMate EPIC-11 Spec artifact](https://claude.ai/artifact/U3abYrK3zy9Fm2CaQETpT2)
@@ -35,7 +35,7 @@ their scope and test cases, are in the task file of each repository
 | The request pipeline: request ID, device ID, the access declaration, token check, rate limits, errors, idempotency | The WebSocket gateway (5.2) |
 | The outbox, the Taskiq worker, the scheduler, cleanup jobs | Hardening, load tests, the security assessment, the release plan: EPIC-11, second part, Phase 7 |
 | Logs, traces, metrics, error reporting, and the P95 alert | Navigation shells and shared screens: EPIC-10 |
-| The local stack in Docker, and production on Render; staging is added before the beta | The Desktop window and installers: EPIC-12 (DESK-01, DESK-07) |
+| The local stack in Docker; dev and production on Render, each with a Supabase project; staging written but not created | The Desktop window and installers: EPIC-12 (DESK-01, DESK-07) |
 | CI in all five code repositories, the flow checks, and the contract pipeline with draft and released tags | |
 | Web and Mobile foundations: project, generated client, mock mode, translations | |
 
@@ -252,10 +252,12 @@ Until the beta there are two environments
 
 | Environment | What runs | Data | How it starts |
 |-------------|-----------|------|---------------|
-| Local | `compose.yaml`: the API, worker, and scheduler from the backend image, PostgreSQL, Redis. Web and Mobile run against it. | Seed data ([test-strategy.md](../../test-strategy.md), section 3) | `docker compose up` |
+| Local | `compose.yaml`: the API, worker, and scheduler from the backend image, PostgreSQL, Redis, and Mailpit, which receives every email (added by EPIC-01 card B9). Mac 1 runs it. | Seed data ([test-strategy.md](../../test-strategy.md), section 3) | `docker compose up` |
 | CI | The same `compose.yaml`, for the end-to-end smoke set | Seed data | On every pull request |
-| Production, until the beta | On Render, from `render.yaml`: one web instance on the free plan that runs the API, the worker, and the scheduler together, and Key Value on its free plan; PostgreSQL is a Supabase project on the free plan in Singapore ([ADR-0008](../../adr/0008-production-postgres-on-supabase-until-the-beta.md)). The Web static site is added by WF3. | The product owner and one or two first users | A tagged release, by hand |
-| Production, from the beta | Two API instances, one worker, one scheduler, Postgres with point-in-time recovery, Key Value, and the Web static site | Real | A tagged release, by hand |
+| Dev | On Render, from `render.yaml`: one web instance on the free plan that runs the API, the worker, and the scheduler together, and Key Value on its free plan; PostgreSQL is a Supabase project on the free plan in Singapore ([ADR-0008](../../adr/0008-production-postgres-on-supabase-until-the-beta.md)). Mac 2, Windows, and phones build against it (2.11). | Seed data and test accounts | Every merge to `develop` that passes CI, by the pipeline (F18) |
+| Production, until the beta | The same setup as dev, with its own Supabase project; created when the product owner asks for the first release | The product owner and one or two first users | A release pull request from `develop` to `main`, merged by the product owner; CI tags and deploys it (F18) |
+| Staging | Written in `render.yaml` and in this section, not created; it is created when release candidates, Desktop update tests, or the AI evaluation with live providers need it, and before the beta at the latest | Test data only | -- |
+| Production, from the beta | Two API instances, one worker, one scheduler, Postgres with point-in-time recovery, Key Value, and the Web static site | Real | As until the beta |
 
 - Seed data is loaded by `python -m app.seed`, which `compose.yaml`
   runs after the migrations. A module registers its own seed function
@@ -271,9 +273,14 @@ Until the beta there are two environments
   ordinary test run, and the CI job `e2e-smoke` starts the stack and
   runs them. The Playwright journeys join the same job when the Web
   client has its first release (WF3).
+- In every code repository `develop` is the default branch: each
+  card's pull request goes into it, and `main` takes only release pull
+  requests ([development-flow.md](../../development-flow.md), section
+  2.5).
 - The backend image is published to GitHub Container Registry for
-  every release tag; a client's `compose.yaml` runs the image of the
-  release its pinned contract came from. A backend release tag is
+  every merge to `develop`, with the commit SHA as its tag and release
+  version, and for every release tag. CI in a client repository runs
+  the image of the release its pinned contract came from. A backend release tag is
   `v<major>.<minor>.<patch>`, starting at `v0.1.0` and staying at `0.x`
   until the MVP launches; the image carries the tag as its release
   version. The package is public, as the repository is, so Render
@@ -290,7 +297,21 @@ Until the beta there are two environments
   restarts it. Nothing is lost for good: the outbox and due work live
   in PostgreSQL, and the publisher and the scheduler enqueue them again
   (section 2.5).
-- A rollback is a redeploy of the previous image.
+- Dev follows `develop` (F18). After a merge, once every check of 2.9
+  has passed, the pipeline publishes the image, calls dev's Render
+  deploy hook with it, and waits until the health check answers `200`
+  with the new commit; when it does not within ten minutes, the job
+  fails and GitHub tells the product owner.
+- A release happens when the product owner asks for one. Claude opens
+  a pull request named after the next version, such as
+  `Release v0.3.0`, from `develop` to `main`, listing the cards since
+  the last release; the product owner merges it. CI then tags the
+  merge `v0.3.0`, publishes the image, and deploys it to production the
+  same way. Nobody deploys by hand: each deploy hook's address is a
+  GitHub Actions secret, set once by the product owner.
+- A rollback is a revert: merged to `develop` for dev, and shipped to
+  production in a release. Migrations only go forward, so a revert that
+  needs an older schema comes with a new migration.
 - Until the beta, production has no point-in-time recovery and stops
   for a few seconds at each deploy. The three processes still start
   from the one image with their own commands, so moving them to
@@ -317,9 +338,11 @@ Until the beta there are two environments
 - The worker's stop grace period on Render is longer than its 20
   seconds of waiting for running jobs (2.5), so a deploy does not cut
   a job short.
-- Staging joins `render.yaml` before the beta (Phase 7), for release
-  candidates, Desktop update tests, and the AI evaluation with live
-  providers.
+- Staging is written now and created later (table above). F18 writes
+  its block in `render.yaml` turned off, with its settings; turning it
+  on is one pull request plus a Supabase project, which the free plan
+  allows only once production's or dev's is removed or the plan is
+  paid.
 
 ### 2.9 CI in every code repository
 
@@ -337,8 +360,8 @@ with the backend image of its pinned release.
 
 Every code repository also runs the flow checks of 2.12.
 
-When a repository's CI exists, its checks become required on `main`,
-next to the branch protection already set.
+When a repository's CI exists, its checks become required on
+`develop` and `main`, next to the branch protection already set.
 
 ### 2.10 The contract pipeline
 
@@ -347,7 +370,7 @@ How drafts and releases work is in
 
 ```mermaid
 flowchart LR
-    M["Merge to main in<br/>tripmate-backend"] --> G["CI generates<br/>openapi.json"]
+    M["Merge to develop in<br/>tripmate-backend"] --> G["CI generates<br/>openapi.json"]
     G --> P["Pull request in<br/>tripmate-contracts"]
     P --> Q{"Any operation<br/>marked x-stub?"}
     Q -->|Yes| D["Tag a draft:<br/>contracts-vX.Y.Z-draft.N"]
@@ -361,8 +384,8 @@ flowchart LR
   response with content, such as `GET /v1/health`, so the mock modes
   can answer it too; a `204` with no content needs none. The backend's
   example check fails and names an operation without one (F17).
-- The pull request in `tripmate-contracts` is opened with a token kept
-  in the backend's GitHub Actions secrets.
+- The pull request into `develop` in `tripmate-contracts` is opened
+  with a token kept in the backend's GitHub Actions secrets.
 
 **Version numbers.** CI works out the next version from the tags and
 the change; nobody writes a number by hand.
@@ -377,14 +400,14 @@ the change; nobody writes a number by hand.
 | A draft `X.Y.Z-draft.N` | Any operation still marked `x-stub` | The next draft of the same version | `v1.4.0-draft.1` to `v1.4.0-draft.2` |
 | A draft `X.Y.Z-draft.N` | No stub | The release of that version | `v1.4.0-draft.2` to `v1.4.0` |
 
-- A merge to `main` is tagged only when it changes `openapi.json`,
+- A merge to `develop` is tagged only when it changes `openapi.json`,
   `events.schema.json`, or a file under `translations/`. A merge that
   changes only tests, task files, the README, or CI gets no tag.
 - Once a tag exists, the change is everything since the last tag, so
   the next merge catches up a merge whose tagging run was cancelled.
   Before the first tag, the change is everything in the repository, so
   the first merge after the pipeline exists tags the contract already
-  on `main`, even when that merge changes only scripts or task files.
+  on `develop`, even when that merge changes only scripts or task files.
   A commit that the last tag already holds gets no tag.
 - The numbers stay at `0.x` until the MVP launches, which moves them
   to `1.0.0`.
@@ -409,8 +432,8 @@ latest draft. A breaking change against either fails the check:
   shows a value it does not know as a neutral fallback and never
   fails on it.
 - With no tag yet, there is nothing to compare and the check passes.
-- `breaking-change` is a required check on `main`, and a branch must
-  be up to date with `main` before it merges, so every pull request is
+- `breaking-change` is a required check on `develop`, and a branch must
+  be up to date with `develop` before it merges, so every pull request is
   compared with the newest tag.
 - The check runs the scripts of the pull request itself. A pull
   request that changes them changes `scripts/**` or `.github/**`,
@@ -425,11 +448,20 @@ latest draft. A breaking change against either fails the check:
 | Mock mode | MSW handlers generated with the client, on when `NEXT_PUBLIC_API_MODE=mock` and in screen tests | A Dio interceptor that answers from the contract's examples, on when built with `--dart-define=API_MODE=mock` and in widget tests |
 | Headers sent on every request | `X-Device-Id`; `Idempotency-Key` on creates, kept for retries of the same action | The same |
 | Translations | `next-intl` messages generated from the files under `translations/` | ARB files generated from the same source |
-| Where it runs | `localhost:3000` against the local stack; in production, a Render static site with every `/join/*` path served the join page | The `dev` flavor against the local stack (`10.0.2.2:8000` from the Android emulator, `localhost:8000` from the iOS simulator); `prod` against production |
+| Where it runs | `localhost:3000`; it calls the dev API, or the local stack when `NEXT_PUBLIC_API_URL` says so. In production, a Render static site with every `/join/*` path served the join page | The `dev` flavor; it calls the dev API, or the local stack when built with `--dart-define=API_URL` (`10.0.2.2:8000` from the Android emulator, `localhost:8000` from the iOS simulator). `prod` against production |
 
 A mock card ([docs/development-flow.md](../../development-flow.md),
 section 1) runs in mock mode; its integration card switches the same
 screens to the real API by configuration only.
+
+Mac 2 and Windows run no backend: their integration cards and manual
+checks use the dev API, which follows `develop` (2.8). Dev's
+`CORS_ORIGINS` setting allows `http://localhost:3000` and the Desktop
+window's origin as well as the dev Web address; production's allows
+its Web address only. Test accounts on dev use `example.test`
+addresses, except for an email the product owner must open, which only
+reaches the product owner's inbox until the domain is verified (EPIC-01
+spec, section 4.3).
 
 **Mobile project conventions.** MF1 sets them up and writes them in
 the `CLAUDE.md` of `tripmate-mobile`; every later Mobile card follows
@@ -488,7 +520,7 @@ section 2.3, are held by five checks. This epic builds them.
   `events.py`, all of `app/platform/`, and `app/main.py`,
   `app/worker.py`, and `app/scheduler.py` are High.
 - A pull request is judged by the checks of its base, never by its own
-  copy: the risk gate runs from `main`'s workflow on
+  copy: the risk gate runs from the base branch's workflow on
   `pull_request_target`, so a pull request cannot change the check that
   reviews it.
 - How each check works in the backend, with its known limits, is in
@@ -600,16 +632,16 @@ line endings, because the work runs on macOS and on Windows
 | "The same body" hashes the method, the path, and the body as sorted JSON | The body's bytes only | Decided by the product owner before F7. A client that sends the same fields in another order gets the stored response, and a key used on another endpoint is a client error, `409 request.idempotency_mismatch`. |
 | A replayed response keeps `Location`, `ETag`, `Content-Type`, and `Retry-After` and carries `Idempotent-Replayed: true` | Status and body only | Decided by the product owner before F7. A client reads a replayed create the same way as the first one and can tell the two apart. `Retry-After` was added after review round 1, so a replayed `429` keeps its wait, as the contract documents it. |
 | The WebSocket gateway is built with the first epic that sends an event to a screen | In this epic | The outbox already publishes to Redis; the gateway's rules (subscriptions, Former members) need trips |
-| Until the beta, production PostgreSQL is a Supabase project on the free plan, reached through the session pooler | Render Postgres free; Render Postgres Basic; Neon free | Decided by the product owner during F11 ([ADR-0008](../../adr/0008-production-postgres-on-supabase-until-the-beta.md)). Render's free database is deleted about six weeks after it is created, Render's paid one takes most of the 10 USD limit, and Neon's 100 compute-hours run out mid-month if the instance stays awake. |
+| Until the beta, PostgreSQL is a Supabase project on the free plan, reached through the session pooler, for dev and for production | Render Postgres free; Render Postgres Basic; Neon free | Decided by the product owner during F11 ([ADR-0008](../../adr/0008-production-postgres-on-supabase-until-the-beta.md)). Render's free database is deleted about six weeks after it is created, Render's paid one takes most of the 10 USD limit, and Neon's 100 compute-hours run out mid-month if the instance stays awake. |
 | Seed data is loaded by one seed command to which each module adds its own part | One seed script written now for the whole seed trip; no seed until EPIC-02 | Decided by the product owner during F11. The tables of the seed trip come with EPIC-01 and EPIC-02, and a module that owns its seed keeps it in step with its own migrations. |
 | Until the Web client has a release, the backend's end-to-end smoke set is HTTP tests against the `compose.yaml` stack | Playwright through the Web client now; a `curl` step in CI | Decided by the product owner during F11. There is no Web release to drive yet, and tests in `tests/e2e/` go through the failing-first and test-lock checks like any other test. |
 | Until the beta, the instance's start command runs the migrations before the three processes | Render's pre-deploy step on a paid Starter instance (about 7 USD a month); a GitHub Actions job that migrates before it calls Render's deploy hook | Decided by the product owner during F11. Render's pre-deploy step is for paid instances only. A failing migration still keeps the previous version serving, since the new instance never passes the health check, and the production database secret stays on Render alone. |
 | Backend release tags are `v0.1.0` and on; the GitHub Container Registry package is public; the error-rate alert fires above 5% `5xx` over 5 minutes and the outbox alert after 10 minutes with an unpublished event | A `backend-v` prefix; a private package with a read token on Render; 1% and 5 minutes | Decided by the product owner during F11. The repository is already public, so a public image shows nothing new and needs no token to renew; with one or two users, a lower threshold would fire on a single failed request after the free instance wakes. |
 | In production (`APP_ENV=production`), `SENTRY_DSN`, the two `OTEL_EXPORTER_OTLP_*` settings, and `ACCESS_TOKEN_PUBLIC_KEYS` are required at start-up | Optional everywhere, with the steps in the operations notes; `ACCESS_TOKEN_PUBLIC_KEYS` optional until EPIC-01 | Decided by the product owner during F11 review, settling the two open rows above. Without the OpenTelemetry settings no metric leaves the process and every alert stays silent, and without a key no signed-in route can work; a deploy that misses one is stopped by the health check instead. |
-| Two environments until the beta: local in Docker, and production | A preview per pull request and a staging environment from Phase 1 | A team of two reviews in CI and locally; production has no real users before the beta. It saves the Render Pro plan and a second server to keep running. Staging is added before the beta. |
+| Two hosted environments, dev and production, each on Render with a Supabase project; every code repository has `develop`, which dev follows; production gets a release when the product owner asks, through a release pull request from `develop` to `main` that CI tags and deploys; staging is written but not created (2.8, F18) | Production following `main`, with no dev; dev on Neon; one branch with release tags; staging created now | Decided by the product owner on 2026-11-30. Mac 2, Windows, and phones get an API that follows every merge without touching production; the product owner chooses when users get a change; no step of a deploy is by hand. Supabase's free plan allows two projects, which dev and production take, so staging waits. The MVP needs dev and production; dev comes first, and production is created at the first release. The environment F11 sets up becomes dev. |
 | Mobile has two flavors; mock mode is a build setting | One flavor per environment, and one for mock | A flavor is needed only to install two apps on one phone |
 | Sentry takes errors from the backend, Web, and Mobile; Grafana Cloud takes traces, metrics, and alerts; both on free plans | Sentry alone; Google Cloud Observability with Firebase Crashlytics; a self-hosted stack | Both take OpenTelemetry and need no payment card. Sentry has SDKs for all three clients with release tags, and Grafana alerts on P95, job age, and the outbox. |
-| A fine-grained GitHub token opens the pull request in `tripmate-contracts`, stored as the backend secret `CONTRACTS_TOKEN` | A GitHub App | Five minutes to set up, limited to one repository. The product owner creates it with Contents and Pull requests set to read and write and a one-year expiry, and renews it before it expires. The publishing job runs only on pushes to `main`, never on a pull request, so a changed workflow cannot reach the token. |
+| A fine-grained GitHub token opens the pull request in `tripmate-contracts`, stored as the backend secret `CONTRACTS_TOKEN` | A GitHub App | Five minutes to set up, limited to one repository. The product owner creates it with Contents and Pull requests set to read and write and a one-year expiry, and renews it before it expires. The publishing job runs only on pushes to `develop`, never on a pull request, so a changed workflow cannot reach the token. |
 | TripMate gets its own `.com` domain through Cloudflare Registrar, bought by the product owner before the beta; production uses `app.` and `api.` under it | `onrender.com` addresses; a free or first-year-discount domain | The Web refresh cookie is `SameSite=Strict` and needs the Web client and the API on one site ([security.md](../../security.md), section 2.1). Invitation links and app links carry the domain, so it must not change once real users have them. Before the beta, production has no real users and runs on `onrender.com`; locally both are `localhost`. |
 | The flow checks are scripts with their own tests, shared as one reusable workflow from `tripmate-backend` | A copy in each repository; a marketplace action | One place to change a gate, and the gate is tested like any other code |
 | A test commit is marked by a trailer in its message | A separate branch or pull request for tests | One pull request per card stays the rule; the trailer is enough for CI to tell the two kinds of commit apart |
@@ -651,7 +683,7 @@ the checkpoints, and which machine runs what.
 
 | Repository | Task file | Cards |
 |------------|-----------|-------|
-| `tripmate-backend` | [tasks/EPIC-11.md](https://github.com/huynguyennang-agilityio/tripmate-backend/blob/main/tasks/EPIC-11.md) | F1 to F17 |
+| `tripmate-backend` | [tasks/EPIC-11.md](https://github.com/huynguyennang-agilityio/tripmate-backend/blob/main/tasks/EPIC-11.md) | F1 to F18 |
 | `tripmate-contracts` | [tasks/EPIC-11.md](https://github.com/huynguyennang-agilityio/tripmate-contracts/blob/main/tasks/EPIC-11.md) | CT1, CT2 |
 | `tripmate-web` | [tasks/EPIC-11.md](https://github.com/huynguyennang-agilityio/tripmate-web/blob/main/tasks/EPIC-11.md) | WF1 to WF3 |
 | `tripmate-mobile` | [tasks/EPIC-11.md](https://github.com/huynguyennang-agilityio/tripmate-mobile/blob/main/tasks/EPIC-11.md) | MF1, MF2 |
@@ -680,6 +712,7 @@ flowchart LR
     F4 --> F10
     F9 --> F11
     F10 --> F11
+    F11 --> F18
     CT1 --> F4
     CT1 --> F12
     F2 --> F12 --> CT2
@@ -703,7 +736,8 @@ flowchart LR
 |-------|--------------------------|
 | F14 | On throwaway pull requests: a test that passes before its code, a locked test weakened by a later commit, and a migration with no label each fail CI. From here a Low card merges on its own. |
 | F5 | A `signed_in` test route answers with each error of 2.3, and removing its declaration fails CI |
-| F11 | `docker compose up` runs the whole stack, and the health check answers locally and in production |
+| F11 | `docker compose up` runs the whole stack, and the health check answers locally and on the environment F11 sets up, which F18 names dev |
+| F18 | `develop` is the default branch in every code repository; a merge to `develop` reaches dev with no step by hand, and the Web on Windows and the `dev` app on Mac 2 sign in against it; a release pull request to `main` gets its tag, and the production job is ready for when production is created |
 | CT2, WF2, MF2 | A stub route becomes a draft tag, and the test screen on Web and on Mobile shows its example in mock mode. EPIC-01 can start with B0. |
 
 ### 6.2 Machines and parallel work
@@ -718,7 +752,7 @@ no two machines change the same code repository.
 | 2 | CT1, F3, F13 | -- | DF1 |
 | 3 | F4, F8, F12, F15, then CT2, F16, and F17 | MF2 | WF2 |
 | 4 | F5, F10, then F6 and F7 | -- | -- |
-| 5 | F9, then F11 | -- | WF3 |
+| 5 | F9, then F11, then F18 | -- | WF3 |
 
 - Cards in one cell of Mac 1 after wave 1 can run at the same time,
   each in its own git worktree and its own session.
@@ -764,3 +798,4 @@ no two machines change the same code repository.
 | 3.10 | 2026-11-30 | Sections 2.6 and 2.8, as the product owner decided during F11: backend release tags are `v0.1.0` and on, and the image carries the tag as its release version; the GitHub Container Registry package is public; the error-rate alert fires above 5% `5xx` over 5 minutes and the outbox alert after 10 minutes with an unpublished event. One decision added to 5.1. |
 | 3.11 | 2026-11-30 | Section 2.7, as the product owner decided during F11 review: a new setting `APP_ENV` (`local` or `production`); in production `SENTRY_DSN`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`, and `ACCESS_TOKEN_PUBLIC_KEYS` are required at start-up. One decision added to 5.1. |
 | 3.12 | 2026-11-30 | Sections 2.2 and 2.6, found in F11's second review: the Token check and Settings rows no longer call `ACCESS_TOKEN_PUBLIC_KEYS` and the three telemetry settings optional everywhere; they are optional only when `APP_ENV` is `local`, as 2.7 and 5.1 decided in 3.11. No decision changed. |
+| 3.13 | 2026-12-01 | Sections 2.8 to 2.12, 5.1, and 6, as the product owner decided: two hosted environments, dev and production, each on Render with a Supabase project; every code repository gets `develop` as its default branch, where cards merge and which dev follows; production gets a release only when the product owner asks, through a release pull request from `develop` to `main` that CI tags and deploys, with no step by hand (new card F18); the environment F11 sets up becomes dev, and production is created at the first release; staging is written but not created; Mac 2 and Windows build against dev, whose `CORS_ORIGINS` also allows `localhost:3000` and the Desktop origin; contract tags follow merges to `develop`. The local stack also runs Mailpit, which receives every email; EPIC-01 card B9 adds it ([EPIC-01 spec](../epic-01/spec.md), section 4.3). |

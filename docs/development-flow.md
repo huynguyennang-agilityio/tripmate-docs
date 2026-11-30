@@ -3,7 +3,7 @@
 **Document type:** Development Flow and Definition of Done\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 2.3\
+**Version:** 2.4\
 **Stage:** 5. AI-native SDLC\
 **Page version:** [TripMate Development Flow artifact](https://claude.ai/artifact/NL1pqAnSqERZfZo5gje9eM)
 
@@ -369,12 +369,23 @@ never opens a second pull request for a note.
 | What | Rule | Example |
 |------|------|---------|
 | Branch | `<type>/<ID>-<short-name>`; type is `feat`, `fix`, `refactor`, `test`, or `chore` | `feat/INV-01-create-invitation` |
+| Release pull request | `Release v<version>`, from `develop` to `main` | `Release v0.3.0` |
 | Commit message | Starts with the requirement ID | `INV-01 Expire an Invitation after 7 days` |
 | Pull request title | Starts with the requirement ID | `INV-01 Create an Invitation` |
 | Pull request description | The card and task links, the risk level, what changed and what is left out, the case-to-test table with its failing and passing runs, decisions, and the test-check report | -- |
 
 ### 2.6 Rules
 
+- In every code repository `develop` is the default branch. A card's
+  branch starts from `develop`, and its pull request goes into
+  `develop`, which the dev environment follows. `main` takes only
+  release pull requests ([EPIC-11 spec](specs/epic-11/spec.md), section
+  2.8). `tripmate-docs` has no `develop`: its pull requests go into
+  `main`.
+- A release happens only when the product owner asks for one. Claude
+  opens the release pull request with the cards merged since the last
+  release; the product owner reviews and merges it, and CI tags it and
+  deploys it to production.
 - One card has one pull request per repository.
 - No card only checks another card. Each card checks its own work by
   the steps above. A case of level M, and a checkpoint item of the
@@ -510,6 +521,7 @@ and before a release ([test-strategy.md](test-strategy.md), sections
 | Four defect severities | No scale | "No open Critical or High defect" is a quality gate and needs a definition |
 | A client card is split into a mock card and an integration card | One client card after the backend is done | Web and Mobile are built while the backend is, against the same draft; the integration card catches any difference between the draft and the real API |
 | Any machine may change `tripmate-docs`, guarded by a version check in CI and branches kept up to date with `main` | Only Mac 1 changes the documents; the other machines hand their answers to Mac 1 | The answer to a question found on Mac 2 or Windows belongs in the spec before that card's tests. A hand-off to Mac 1 delays the card and can lose the answer; the check stops two changes from taking the same version. |
+| Code repositories have `develop` for cards and `main` for releases the product owner asks for | One branch, with releases as tags; production following every merge | Decided by the product owner on 2026-11-30. Every merge reaches the dev environment at once, and the product owner chooses when users get it. |
 | The code agent runs on Sonnet; the test, test-check, and diff-review agents run on Opus | Every agent on the lead session's model; the code agent on Opus and the others on Sonnet | A checker on the same model as the author tends to miss the same mistakes. The code is held by tests already written, so the stronger model goes where a miss costs most: writing the tests and checking the work. |
 
 ### 5.2 Open questions
@@ -535,3 +547,4 @@ None. Each repository's coding conventions live in its own
 | 2.1 | 2026-11-25 | Approved by the product owner. No content changed. |
 | 2.2 | 2026-11-25 | Section 2.3: each agent has a set model, written in its role file. The code agent runs on Sonnet; the test, test-check, and diff-review agents run on Opus, so the code is never checked by the model that wrote it. Haiku is not used. Decision added to 5.1. |
 | 2.3 | 2026-11-26 | Follows the flow checks as built in EPIC-11, card F14. Section 2.1: a push removes `human-approved`, the product owner adds it again after reading the new commits, and the label counts only when added after the newest commit reached the pull request. Section 2.3: failing first checks each test commit in turn; the test lock also covers the support files under `tests/` that a test commit added or changed and any `conftest.py`, and a test commit changes files under `tests/` only; surviving mutants are listed under `## Surviving mutants`; a pull request is judged by the checks of its base. The Definition of Done follows. |
+| 2.4 | 2026-11-30 | Sections 2.5 and 2.6, as the product owner decided: in every code repository `develop` is the default branch, where cards merge and which the dev environment follows; `main` takes only a release pull request, `Release v<version>`, opened by Claude when the product owner asks and merged by the product owner. `tripmate-docs` keeps `main`. |

@@ -3,7 +3,7 @@
 **Document type:** MVP Roadmap\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 1.18\
+**Version:** 1.19\
 **Planning horizon:** 13 weeks (initial estimate)\
 **Page version:** [TripMate MVP Roadmap artifact](https://claude.ai/artifact/BRWph5dW3isKwQdLVt9ipd)
 
@@ -140,7 +140,7 @@ Who does which test work is in
 | What | Set to |
 |------|--------|
 | Week 1 starts | Monday 2026-11-23. Week 13 ends on Sunday 2027-02-21. |
-| Monthly limit for hosting, Claude, and Google Maps, until the beta | 10 USD. Production runs on one small instance with free database plans ([EPIC-11 spec](docs/specs/epic-11/spec.md), section 2.8), and the full AI evaluation does not run nightly ([docs/test-strategy.md](docs/test-strategy.md), section 7.4). The limit is set again before the beta, with the full production setup. |
+| Monthly limit for hosting, Claude, and Google Maps, until the beta | 10 USD. Dev and production each run on one small instance with free database plans ([EPIC-11 spec](docs/specs/epic-11/spec.md), section 2.8), and the full AI evaluation does not run nightly ([docs/test-strategy.md](docs/test-strategy.md), section 7.4). The limit is set again before the beta, with the full production setup. |
 
 **Open questions**
 
@@ -688,6 +688,11 @@ release gate.
 -   Every screen works in Vietnamese and English with no missing
     translation keys.
 -   Monitoring and rollback procedures are available.
+-   Before the beta: the subdomain `mail.` of the TripMate domain is
+    verified in Resend and production sends account emails from it, so
+    password reset and email verification reach every user
+    ([docs/specs/epic-01/spec.md](docs/specs/epic-01/spec.md), section
+    4.3).
 -   Before the iOS app is submitted to the App Store: a user can delete
     their account in the app (App Store Review Guideline 5.1.1(v)). The
     TestFlight beta does not need it.
@@ -784,3 +789,4 @@ feedback.
 | 1.16 | 2026-11-23 | Section 7: the one-sentence summary of the development workflow follows the new flow (the product owner approves each epic's plan and reviews High-risk changes). |
 | 1.17 | 2026-11-23 | Section 3: the two open questions are answered by the product owner. Week 1 starts on Monday 2026-11-23, and the monthly limit for hosting, Claude, and Google Maps is 10 USD until the beta. With no open question left, the product owner approved the roadmap and closed Stage 4. |
 | 1.18 | 2026-11-30 | Release gates: deleting the account in the app is needed before the iOS app is submitted to the App Store, not for the TestFlight beta. |
+| 1.19 | 2026-11-30 | Section 3: dev and production each run on one small instance with free database plans. Release gates: before the beta, the subdomain `mail.` of the TripMate domain is verified in Resend, so account emails reach every user; until then they reach only the product owner. |
