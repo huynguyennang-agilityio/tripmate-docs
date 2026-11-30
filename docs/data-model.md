@@ -3,7 +3,7 @@
 **Document type:** Data Model (Database ERD)\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 1.8\
+**Version:** 1.9\
 **Stage:** 3. UI/UX & Software Architecture Design\
 **Page version:** [TripMate Data Model artifact](https://claude.ai/artifact/KBoRVLJ5qWK3f87PPDLV3H)
 
@@ -28,7 +28,8 @@ Only the owning module writes to its tables
 |------|--------|-------|--------|-----|
 | People | `users` | A person's account and profile | `identity` | FR-01 |
 | People | `credentials` | Password hash, or the Google or Apple identity, of a user | `identity` | AUTH-01, AUTH-05 |
-| People | `sessions` | One signed-in device, with its hashed refresh token | `identity` | AUTH-02 |
+| People | `sessions` | One signed-in device of a user, with its hashed refresh token | `identity` | AUTH-02 |
+| People | `email_tokens` | A password reset or email verification link sent, with its hashed token | `identity` | AUTH-06, AUTH-07 |
 | Trips | `trips` | Trip details, state, Trip currency, Budget per person, Day window | `trips` | FR-02 |
 | Trips | `trip_members` | A user's membership of a trip: Owner or Member, current or Former member, join order | `trips` | FR-02 |
 | Trips | `invitations` | The trip's Invitation: code, expiry, revoked time | `trips` | TRIP-03, TRIP-04, TRIP-09 |
@@ -66,6 +67,7 @@ are the ones that carry a rule; section 4 lists the constraints.
 erDiagram
     USERS ||--o{ CREDENTIALS : "proves identity with"
     USERS ||--o{ SESSIONS : "signs in with"
+    USERS ||--o{ EMAIL_TOKENS : "is sent"
     USERS ||--o{ TRIP_MEMBERS : "is"
     TRIPS ||--|{ TRIP_MEMBERS : "has"
     TRIPS ||--o{ INVITATIONS : "has, one active"
@@ -77,16 +79,31 @@ erDiagram
         citext email UK
         text display_name
         uuid avatar_file_id FK
+        timestamptz email_verified_at
     }
     SESSIONS {
         uuid id PK
         uuid user_id FK
+        uuid device_id
+        text client_kind
         text refresh_token_hash
         text replaced_token_hash
+        timestamptz replaced_at
         text device_name
+        timestamptz created_at
         timestamptz last_used_at
         timestamptz expires_at
         timestamptz revoked_at
+    }
+    EMAIL_TOKENS {
+        uuid id PK
+        uuid user_id FK
+        text purpose
+        text token_hash UK
+        text locale
+        timestamptz expires_at
+        timestamptz used_at
+        timestamptz sent_at
     }
     TRIPS {
         uuid id PK
@@ -363,6 +380,8 @@ second line of defence for the rules that must never break.
 
 | Table | Constraint | Rule from |
 |-------|------------|-----------|
+| `sessions` | Partial unique index: one row per `(user_id, device_id)` with `revoked_at` empty | One session per user and device (EPIC-01 spec, section 2.3) |
+| `email_tokens` | Partial unique index: one row per `(user_id, purpose)` with `used_at` empty; `purpose` is `password_reset` or `email_verification` | A new link makes the earlier one stop working (AUTH-06, AUTH-07) |
 | `trip_members` | Unique `(trip_id, user_id)` | A person is one Member of a trip, also after rejoining (ADR-0003) |
 | `trip_members` | Exactly one row per trip with `role = 'owner'` and `status = 'current'`, by a partial unique index | Business rule 1 |
 | `trip_members` | At most 20 rows with `status = 'current'` per trip, checked in the join transaction under a row lock on the trip | FR-02 Invitation rules |
@@ -505,3 +524,4 @@ closes. Once closed it never changes (FR-03).
 | 1.6 | 2026-11-20 | Section 6.3: an idempotency key belongs to the device ID before sign-in, following the EPIC-11 spec. |
 | 1.7 | 2026-11-26 | Outbox, following card F8 of EPIC-11: `outbox_events` gains `created_at` and a unique `(trip_id, trip_seq)`; the new table `outbox_trip_seqs` keeps each trip's last `trip_seq` so numbering has no gap and survives the cleanup of published rows (sections 1, 2.4, 4, and 6.2). |
 | 1.8 | 2026-11-27 | Section 6.3, following card F7 of EPIC-11: the columns of `idempotency_keys`, with the method and path, the stored headers, and `completed_at` for a request still running, its two unique keys, and the rule that exactly one owner is set. |
+| 1.9 | 2026-11-30 | Following the EPIC-01 spec: `sessions` gains `device_id`, `client_kind`, `created_at`, and `replaced_at`, with one open session per user and device; `users` gains `email_verified_at`; the new table `email_tokens` holds password reset and email verification links (sections 1, 2.1, and 4). |

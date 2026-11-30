@@ -3,7 +3,7 @@
 **Document type:** MVP Roadmap\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 1.17\
+**Version:** 1.18\
 **Planning horizon:** 13 weeks (initial estimate)\
 **Page version:** [TripMate MVP Roadmap artifact](https://claude.ai/artifact/BRWph5dW3isKwQdLVt9ipd)
 
@@ -688,6 +688,9 @@ release gate.
 -   Every screen works in Vietnamese and English with no missing
     translation keys.
 -   Monitoring and rollback procedures are available.
+-   Before the iOS app is submitted to the App Store: a user can delete
+    their account in the app (App Store Review Guideline 5.1.1(v)). The
+    TestFlight beta does not need it.
 
 ## 9. Product Metrics for Beta
 
@@ -780,3 +783,4 @@ feedback.
 | 1.15 | 2026-11-20 | Project scope: the team is the product owner and Claude Code, and the product owner owns every epic; the open question about the team is closed. The schedule is not changed. |
 | 1.16 | 2026-11-23 | Section 7: the one-sentence summary of the development workflow follows the new flow (the product owner approves each epic's plan and reviews High-risk changes). |
 | 1.17 | 2026-11-23 | Section 3: the two open questions are answered by the product owner. Week 1 starts on Monday 2026-11-23, and the monthly limit for hosting, Claude, and Google Maps is 10 USD until the beta. With no open question left, the product owner approved the roadmap and closed Stage 4. |
+| 1.18 | 2026-11-30 | Release gates: deleting the account in the app is needed before the iOS app is submitted to the App Store, not for the TestFlight beta. |

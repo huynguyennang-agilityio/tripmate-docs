@@ -3,7 +3,7 @@
 **Document type:** Software Architecture Document\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 1.13\
+**Version:** 1.14\
 **Stage:** 3. UI/UX & Software Architecture Design\
 **Page version:** [TripMate Software Architecture artifact](https://claude.ai/artifact/JQa8y2nWNf9HWzzdtJ9ZiB)
 
@@ -62,7 +62,7 @@ flowchart LR
     AI["Anthropic Claude API"]
     G["Google Maps Platform<br/>Places API, Routes API"]
     S3["Cloudflare R2<br/>S3-compatible object storage"]
-    E["Email service<br/>after the MVP: AUTH-06"]
+    E["Resend<br/>account emails"]
     U["Update channel<br/>signed Desktop releases"]
 
     M --> W & MO & D
@@ -70,7 +70,7 @@ flowchart LR
     B --> AI
     B --> G
     B --> S3
-    B -.-> E
+    B --> E
     D -->|"checks for updates"| U
 ```
 
@@ -79,7 +79,7 @@ flowchart LR
 | Anthropic Claude API | Place suggestions, Itinerary drafts, idea capture | AI-01 to AI-10 |
 | Google Maps Platform | Place search and details, travel time between Itinerary items, map display (P1) | ITN-05, ITN-06, ITN-11, Gap 5 |
 | Cloudflare R2 | Booking documents (P1), avatars (P1), through the S3 API | BOOK-05, AUTH-04 |
-| Email service | Password reset links, after the MVP | AUTH-06 |
+| Resend | Password reset and email verification links, sent by the worker | AUTH-06, AUTH-07 |
 | Update channel | Signed Desktop installers and updates | DESK-07 |
 
 ## 3. Containers
@@ -523,6 +523,7 @@ minute of delay.
 | Start Preparation Nudges | Scheduler: 14 days before the start date (as set on the trip) | FR-10 |
 | Run an assistant request | Member request | FR-04 |
 | Fetch travel times | Item added, moved, or changed | FR-05 |
+| Send an account email | An `email_tokens` row is written; also the scheduler, every minute, for rows not sent | AUTH-06, AUTH-07 ([EPIC-01 spec](specs/epic-01/spec.md), section 4.3) |
 | Clean up | Daily: expired idempotency keys, published outbox rows | [data-model.md](data-model.md), section 6 |
 
 - Every job is idempotent and re-checks the database before acting. A
@@ -608,6 +609,7 @@ tripmate/
 | One repository per part, with shared contracts and translations in `tripmate-contracts` | One repository for backend, Web, and Mobile | No |
 | Cloudflare R2 for files, through the S3 API | AWS S3, Backblaze B2, a Vietnamese provider | No: any S3-compatible store works with a configuration change |
 | Desktop on Linux in the MVP, with the Wayland and GNOME limits in section 8.3 | Linux after the MVP | No: a scope decision, recorded in prd.md |
+| Resend for account emails, behind an `EmailSender` interface | Postmark, Amazon SES | No: another provider is a new class behind the interface |
 
 The three ADRs were written on 2026-11-19 with the product owner's
 agreement. The other decisions need no ADR, for the reason given in
@@ -618,8 +620,7 @@ the table.
 | Question | Proposed answer | Needed by |
 |----------|-----------------|-----------|
 | Which weather source for `get_weather`? | None in the MVP; the assistant says weather is not checked | EPIC-04 spec |
-| Which email service for password reset? | Chosen with AUTH-06, after the MVP | AUTH-06 |
-| What happens to a user's data when they delete their account? | Not in the MVP; needs a product rule because Expenses must keep the person | Before public launch |
+| What happens to a user's data when they delete their account? | Not in the MVP; needs a product rule because Expenses must keep the person | Before the iOS app is submitted to the App Store, which requires deleting the account in the app (Guideline 5.1.1(v)) |
 
 ## 13. Version History
 
@@ -639,3 +640,4 @@ the table.
 | 1.11 | 2026-11-23 | Sections 9.1 and 9.2: until the beta, production is one instance for the API, the worker, and the scheduler with free database plans, to stay within the monthly cost limit of 10 USD; the full setup is in place before the beta. |
 | 1.12 | 2026-11-23 | Section 7: the translation source is one file per area in each language. |
 | 1.13 | 2026-11-26 | Section 11: the backend pins a `tripmate-contracts` commit by its SHA for the error code text check (card F4), until CT2 adds tags. |
+| 1.14 | 2026-11-30 | Following the EPIC-01 spec: Resend sends password reset and email verification emails, now in the MVP (sections 2, 10, and 12.1); the open question on the email service is closed, and account deletion is needed before the App Store submission (section 12.2). |
