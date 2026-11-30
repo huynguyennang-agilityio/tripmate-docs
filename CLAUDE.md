@@ -114,6 +114,7 @@ here and linked from the document's header as its page version.
 | docs/adr/0005-authentication-built-into-the-backend.md | [TripMate ADR-0005 Authentication](https://claude.ai/artifact/AnngZQmwf1Ax8GWodXwcvz) |
 | docs/adr/0006-google-maps-platform-behind-a-provider-interface.md | [TripMate ADR-0006 Google Maps](https://claude.ai/artifact/2p2MuMoScA9HtFTf6jDgnJ) |
 | docs/adr/0007-web-client-is-a-static-build.md | [TripMate ADR-0007 Static Web Build](https://claude.ai/artifact/F2Xm35mpu9KMUtjechuCdm) |
+| docs/adr/0008-production-postgres-on-supabase-until-the-beta.md | [TripMate ADR-0008 Supabase Postgres](https://claude.ai/artifact/3ecyVdJSznFbogyKAGbiFe) |
 
 ## Working on several machines
 

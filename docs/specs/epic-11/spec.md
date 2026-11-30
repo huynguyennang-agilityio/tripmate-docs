@@ -3,7 +3,7 @@
 **Document type:** Epic Spec\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 3.6\
+**Version:** 3.7\
 **Stage:** 2--4, epic level\
 **Epic:** EPIC-11, first part, Phase 1\
 **Page version:** [TripMate EPIC-11 Spec artifact](https://claude.ai/artifact/U3abYrK3zy9Fm2CaQETpT2)
@@ -247,7 +247,7 @@ Until the beta there are two environments
 |-------------|-----------|------|---------------|
 | Local | `compose.yaml`: the API, worker, and scheduler from the backend image, PostgreSQL, Redis. Web and Mobile run against it. | Seed data ([test-strategy.md](../../test-strategy.md), section 3) | `docker compose up` |
 | CI | The same `compose.yaml`, for the end-to-end smoke set | Seed data | On every pull request |
-| Production, until the beta | On Render, from `render.yaml`: one web instance on the free plan that runs the API, the worker, and the scheduler together, Postgres and Key Value on their free plans, and the Web static site | The product owner and one or two first users | A tagged release, by hand |
+| Production, until the beta | On Render, from `render.yaml`: one web instance on the free plan that runs the API, the worker, and the scheduler together, and Key Value on its free plan; PostgreSQL is a Supabase project on the free plan in Singapore ([ADR-0008](../../adr/0008-production-postgres-on-supabase-until-the-beta.md)). The Web static site is added by WF3. | The product owner and one or two first users | A tagged release, by hand |
 | Production, from the beta | Two API instances, one worker, one scheduler, Postgres with point-in-time recovery, Key Value, and the Web static site | Real | A tagged release, by hand |
 
 - The backend image is published to GitHub Container Registry for
@@ -267,9 +267,21 @@ Until the beta there are two environments
   one or two first users use it; F11 moves to a paid plan before the
   beta.
 - The monthly cost limit is 10 USD until the beta
-  ([mvp-roadmap.md](../../../mvp-roadmap.md), section 3). F11 first
-  checks that Render's free Postgres plan can hold the data that long;
-  if it cannot, the card stops and asks the product owner.
+  ([mvp-roadmap.md](../../../mvp-roadmap.md), section 3). Render's
+  free Postgres is deleted about six weeks after it is created, so it
+  cannot hold the data that long; production uses Supabase's free plan
+  instead (ADR-0008).
+- `render.yaml` creates no database: `DATABASE_URL` is declared with
+  `sync: false` and the product owner sets it on Render to the Supabase
+  session pooler (port 5432), since the direct connection is IPv6 only
+  and the transaction pooler breaks asyncpg's prepared statements.
+- Supabase's free plan holds 500 MB, keeps no backup, and pauses a
+  project after about a week with no activity. The product owner takes
+  a `pg_dump` at least once a week and before a migration that changes
+  data, and restores a paused project from the Supabase dashboard.
+- The worker's stop grace period on Render is longer than its 20
+  seconds of waiting for running jobs (2.5), so a deploy does not cut
+  a job short.
 - Staging joins `render.yaml` before the beta (Phase 7), for release
   candidates, Desktop update tests, and the AI evaluation with live
   providers.
@@ -553,6 +565,7 @@ line endings, because the work runs on macOS and on Windows
 | "The same body" hashes the method, the path, and the body as sorted JSON | The body's bytes only | Decided by the product owner before F7. A client that sends the same fields in another order gets the stored response, and a key used on another endpoint is a client error, `409 request.idempotency_mismatch`. |
 | A replayed response keeps `Location`, `ETag`, `Content-Type`, and `Retry-After` and carries `Idempotent-Replayed: true` | Status and body only | Decided by the product owner before F7. A client reads a replayed create the same way as the first one and can tell the two apart. `Retry-After` was added after review round 1, so a replayed `429` keeps its wait, as the contract documents it. |
 | The WebSocket gateway is built with the first epic that sends an event to a screen | In this epic | The outbox already publishes to Redis; the gateway's rules (subscriptions, Former members) need trips |
+| Until the beta, production PostgreSQL is a Supabase project on the free plan, reached through the session pooler | Render Postgres free; Render Postgres Basic; Neon free | Decided by the product owner during F11 ([ADR-0008](../../adr/0008-production-postgres-on-supabase-until-the-beta.md)). Render's free database is deleted about six weeks after it is created, Render's paid one takes most of the 10 USD limit, and Neon's 100 compute-hours run out mid-month if the instance stays awake. |
 | Two environments until the beta: local in Docker, and production | A preview per pull request and a staging environment from Phase 1 | A team of two reviews in CI and locally; production has no real users before the beta. It saves the Render Pro plan and a second server to keep running. Staging is added before the beta. |
 | Mobile has two flavors; mock mode is a build setting | One flavor per environment, and one for mock | A flavor is needed only to install two apps on one phone |
 | Sentry takes errors from the backend, Web, and Mobile; Grafana Cloud takes traces, metrics, and alerts; both on free plans | Sentry alone; Google Cloud Observability with Firebase Crashlytics; a self-hosted stack | Both take OpenTelemetry and need no payment card. Sentry has SDKs for all three clients with release tags, and Grafana alerts on P95, job age, and the outbox. |
@@ -705,3 +718,4 @@ no two machines change the same code repository.
 | 3.4 | 2026-11-27 | Section 2.4, as the product owner decided before F7: a handler's `4xx` is stored, nothing refused before the handler is; another method or path with the same key is a mismatch; a key in flight for 60 seconds is abandoned and one older than 24 hours is expired; how it is built: the key written before the handler, a `2xx` stored in the handler's transaction, the body hash, the stored headers (with `Retry-After`) and `Idempotent-Replayed`, and the contract. Four decisions added to 5.1. |
 | 3.5 | 2026-11-30 | Sections 2.3 and 4.1, as the product owner decided during F10 review: a database error reaches Sentry with its error type, SQLSTATE code, constraint, table, and column names, and the stack, but not the database's message or `DETAIL`, which quote the rejected value; other errors still go in full. One decision added to 5.1. |
 | 3.6 | 2026-11-30 | Section 2.5, as the product owner decided during F9: each handler re-checks the database and the platform keeps no record of the jobs it ran; the queue is a Redis stream with acknowledgement after the job and retry with backoff; jobs and handlers get a 60-second timeout and 5 attempts unless they set their own, up to 300 seconds and 10 retries. Three decisions added to 5.1. |
+| 3.7 | 2026-11-30 | Section 2.8, as the product owner decided during F11: Render's free Postgres is deleted about six weeks after it is created, so until the beta production PostgreSQL is a Supabase project on the free plan, reached through the session pooler, with a weekly `pg_dump` (ADR-0008); the worker's stop grace period is longer than its 20 seconds of waiting for jobs; the Web static site is added by WF3. One decision added to 5.1. |
