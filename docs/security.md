@@ -3,7 +3,7 @@
 **Document type:** Security Architecture\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 1.3\
+**Version:** 1.4\
 **Stage:** 3. UI/UX & Software Architecture Design\
 **Page version:** [TripMate Security Architecture artifact](https://claude.ai/artifact/7NLzrGuao8L27ey8CiTnvA)
 
@@ -25,7 +25,7 @@ document.
 flowchart LR
     subgraph Device["User's device: untrusted"]
         C["Web, Mobile, or Desktop client"]
-        K[("Keychain or Secret Service")]
+        K[("OS key store or app file")]
     end
     subgraph Backend["TripMate backend: trusted"]
         A["API"]
@@ -80,11 +80,20 @@ TripMate runs its own authentication inside the `identity` module of
 | Desktop on macOS | Memory of the webview | Keychain, through one narrow Rust command |
 | Desktop on Windows | Memory of the webview | Windows Credential Manager, through the same command |
 | Desktop on Linux | Memory of the webview | Secret Service (GNOME Keyring or KWallet), through the same command; without a Secret Service the user signs in each time the app starts |
-| Mobile | Memory | Keychain on iOS, Keystore on Android (`flutter_secure_storage`) |
+| Mobile on iOS | Memory | A file in the app's Application Support folder, with Data Protection `complete` and excluded from backup; never the Keychain |
+| Mobile on Android | Memory | `flutter_secure_storage`, encrypted with a key in the Android Keystore; the file is excluded from Auto Backup |
 
 The Desktop webview loads the Web build from the app bundle, not from
 the Web client's domain, so it cannot use the API's cookie. That is why
 Desktop keeps its refresh token in the operating system's store.
+
+On Mobile, deleting the app must delete the refresh token, so a
+reinstalled app starts signed out. On iOS a Keychain item outlives the
+app, so the token is kept in a file inside the app's sandbox, which iOS
+deletes with the app. Data Protection `complete` keeps the file
+encrypted while the phone is locked. On Android the app's data is
+deleted with the app; excluding the file from Auto Backup stops a
+restore from bringing the token back.
 
 ### 2.2 Rate limits
 
@@ -232,3 +241,4 @@ the assistant are in section 6.
 | 1.1 | 2026-11-19 | Shorter: the What Is Protected table is removed, because every asset appears in Threats and Controls. Three threat rows are removed: a doubled Expense and an overwritten change are integrity rules owned by api-design.md, and the assistant threats are in section 6. Sections renumbered. |
 | 1.2 | 2026-11-19 | Status: Approved. The product owner approved the document; no content changes. |
 | 1.3 | 2026-11-19 | Social sign-in is Google and Sign in with Apple, shipped together on every client (App Store Review Guideline 4.8); the account linking rule covers Apple's relay email. |
+| 1.4 | 2026-11-30 | Section 2.1: Mobile keeps the refresh token so that deleting the app deletes it. iOS uses a file in the app's sandbox with Data Protection `complete`, excluded from backup, instead of the Keychain, whose items outlive the app; Android keeps `flutter_secure_storage` and excludes it from Auto Backup. |

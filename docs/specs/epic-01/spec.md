@@ -3,7 +3,7 @@
 **Document type:** Epic Spec\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 1.5\
+**Version:** 1.6\
 **Stage:** 2--4, epic level\
 **Epic:** EPIC-01, Phase 1\
 **Page version:** [TripMate EPIC-01 Spec artifact](https://claude.ai/artifact/CDUhq8v5rqC2f3neCN53Rs)
@@ -180,7 +180,7 @@ without the email ([security.md](../../security.md), section 4).
 | Client | Work |
 |--------|------|
 | Web | Welcome, Register, Sign in, Profile setup, Profile with devices; refresh on `401 auth.token_expired`; refresh cookie as in security.md |
-| Mobile | The same screens; refresh token in `flutter_secure_storage` |
+| Mobile | The same screens; refresh token kept as [security.md](../../security.md), section 2.1, says: on iOS a file in the app's sandbox, never the Keychain; on Android `flutter_secure_storage`. Deleting the app deletes the token. |
 | Desktop | The Web screens; one Rust command that stores, reads, and deletes the refresh token in the operating system's store |
 
 ## 5. Decisions and Open Questions
@@ -201,6 +201,7 @@ without the email ([security.md](../../security.md), section 4).
 | Ending a device returns `422 auth.session_is_current` for the current session, and `404 auth.session_not_found` for another user's session and for an unknown ID alike | One code for all three | The screen can tell the user why, and the answer never shows that another user's session exists |
 | `PATCH /v1/me` with an email returns `400 request.invalid` | Ignore the field | The schema takes the display name only, and a client that sends more learns it at once |
 | "A changed display name shows in every trip" is built and tested in the EPIC-02 spec | A test in this epic with a made-up trip | Trips do not exist before EPIC-02. Its membership card reads the name from `users` and keeps no copy. |
+| On Mobile, deleting the app deletes the refresh token: iOS keeps it in a file in the app's sandbox, not in the Keychain | `flutter_secure_storage` on both platforms, which uses the Keychain on iOS | Decided by the product owner on 2026-11-30. A Keychain item outlives the app, so a reinstalled app would start signed in. Data Protection `complete` keeps the file encrypted while the phone is locked. |
 | The MVP offers no password reset in the app | Email reset in the MVP; social sign-in in the MVP | AUTH-06 and AUTH-05 are P1. During the beta the product owner resets a password by hand on request. |
 
 ### 5.2 Open questions
@@ -305,7 +306,7 @@ flowchart LR
 | M1b | `AUTH-01 Welcome and Register (Mobile, integration)` | XS | Low | C1, M1a | As W1b | [Mobile prototype](https://claude.ai/artifact/MS8Hfa77SzLyhwFwnfFAen) |
 | M2a | `AUTH-01 Sign in (Mobile, mock)` | S | Low | M1a | As W2a, with widget tests | [Mobile prototype](https://claude.ai/artifact/MS8Hfa77SzLyhwFwnfFAen) |
 | M2b | `AUTH-01 Sign in (Mobile, integration)` | S | Low | C1, M2a | As W2b | [Mobile prototype](https://claude.ai/artifact/MS8Hfa77SzLyhwFwnfFAen) |
-| M3a | `AUTH-02 Token refresh and sign out (Mobile, mock)` | S | High | M2a | Refresh token only in `flutter_secure_storage`; refresh and sign out as W3a; tests for storage and refresh | [Mobile prototype](https://claude.ai/artifact/MS8Hfa77SzLyhwFwnfFAen) |
+| M3a | `AUTH-02 Token refresh and sign out (Mobile, mock)` | S | High | M2a | Refresh token kept only where security.md, section 2.1, says: a sandbox file on iOS with Data Protection `complete` and excluded from backup, `flutter_secure_storage` on Android excluded from Auto Backup; refresh and sign out as W3a; tests for storage and refresh | [Mobile prototype](https://claude.ai/artifact/MS8Hfa77SzLyhwFwnfFAen) |
 | M3b | `AUTH-02 Token refresh and sign out (Mobile, integration)` | S | High | C1, M3a | As W3b | [Mobile prototype](https://claude.ai/artifact/MS8Hfa77SzLyhwFwnfFAen) |
 | M4a | `AUTH-03 Profile setup (Mobile, mock)` | S | Low | M2a | As W4a, with widget tests | [Mobile prototype](https://claude.ai/artifact/MS8Hfa77SzLyhwFwnfFAen) |
 | M4b | `AUTH-03 Profile setup (Mobile, integration)` | XS | Low | C1, M4a | As W4b | [Mobile prototype](https://claude.ai/artifact/MS8Hfa77SzLyhwFwnfFAen) |
@@ -547,17 +548,19 @@ M1 to M6 take the cases of W1 to W6. The `a` cases are widget tests,
 level S. The `b` cases are run by hand with the `dev` flavor on the
 local stack, level M, because end-to-end runs are automated on Web
 only ([test-strategy.md](../../test-strategy.md), section 6). Three
-cases change, and M3 adds four:
+cases change, and M3 adds six:
 
 | Case | Card | Kind | Given | Expected | Level |
 |------|------|------|-------|----------|-------|
 | W3-6 | -- | -- | Does not apply on Mobile | Replaced by M3-1 | -- |
 | W3-7 | b | Main | The app is closed and opened again on the local stack | The user stays signed in | M |
 | W6-5 | b | Main | A phone and a browser signed in; the browser ends the phone | The phone lands on Welcome at its next request | M |
-| M3-1 | a | Main | After signing in | The refresh token is in `flutter_secure_storage` and nowhere else: not in shared preferences, not in a file | U |
+| M3-1 | a | Main | After signing in | On iOS the refresh token is in the token file and nowhere else: not in the Keychain, not in shared preferences. On Android it is in `flutter_secure_storage` and nowhere else. | U |
 | M3-2 | a | Main | The app starts with a refresh token in secure storage | It refreshes and opens My trips | S |
-| M3-3 | a | Main | Sign out | The refresh token is deleted from secure storage | U |
+| M3-3 | a | Main | Sign out | The refresh token is deleted from where M3-1 found it | U |
 | M3-4 | a | Edge | The app starts with a refresh token that is answered `401 auth.session_ended` | The token is deleted; Welcome | S |
+| M3-5 | a | Main | The iOS token file | Its Data Protection is `complete` and it is excluded from backup; the Android token file is excluded from Auto Backup | U |
+| M3-6 | b | Edge | Signed in on the `dev` flavor, then the app is deleted and installed again, on iOS and on Android | Welcome: the user must sign in | M |
 
 ### 7.5 Desktop
 
@@ -594,3 +597,4 @@ Checked by hand on macOS, Windows, and Ubuntu LTS.
 | 1.3 | 2026-11-20 | Integration cards work against the local stack in Docker instead of a preview backend; section 4.1 links the EPIC-11 spec for the foundation. |
 | 1.4 | 2026-11-23 | Follows the new development flow. Every card has a risk level (section 6): the cards that change the contract, a table, tokens, or sessions are High, the others Low. Section 7 is new: the test cases of every card, with error and edge cases and their expected results. Writing them found seven points the spec did not decide, now open questions in 5.2: the client kind, a second sign-in from one device, a refresh token never issued, two refreshes at once, the codes for ending a device, the email in a profile edit, and where the display name in trips is tested. B0 adds this epic's IDs to the requirement-to-test report. |
 | 1.5 | 2026-11-23 | Approved by the product owner, with every proposed answer. The nine open questions are now decisions in 5.1: no `Idempotency-Key` on sign-in and refresh, the client kind in the body, one session per device ID, the answers of refresh for an unknown token and for the same token sent twice, the codes for ending a device (added to 2.5), the email in a profile edit, the display name in trips moved to the EPIC-02 spec (case B7-6 removed), and no password reset in the app during the MVP. |
+| 1.6 | 2026-11-30 | Mobile keeps the refresh token so that deleting the app deletes it, following security.md, section 2.1: on iOS a file in the app's sandbox instead of the Keychain, on Android `flutter_secure_storage` excluded from Auto Backup. Section 4.4, card M3a, and cases M3-1 and M3-3 follow; cases M3-5 and M3-6 are new; one decision is added to 5.1. |
