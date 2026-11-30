@@ -3,7 +3,7 @@
 **Document type:** Epic Spec\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 3.7\
+**Version:** 3.8\
 **Stage:** 2--4, epic level\
 **Epic:** EPIC-11, first part, Phase 1\
 **Page version:** [TripMate EPIC-11 Spec artifact](https://claude.ai/artifact/U3abYrK3zy9Fm2CaQETpT2)
@@ -250,6 +250,20 @@ Until the beta there are two environments
 | Production, until the beta | On Render, from `render.yaml`: one web instance on the free plan that runs the API, the worker, and the scheduler together, and Key Value on its free plan; PostgreSQL is a Supabase project on the free plan in Singapore ([ADR-0008](../../adr/0008-production-postgres-on-supabase-until-the-beta.md)). The Web static site is added by WF3. | The product owner and one or two first users | A tagged release, by hand |
 | Production, from the beta | Two API instances, one worker, one scheduler, Postgres with point-in-time recovery, Key Value, and the Web static site | Real | A tagged release, by hand |
 
+- Seed data is loaded by `python -m app.seed`, which `compose.yaml`
+  runs after the migrations. A module registers its own seed function
+  with `platform`, as it registers its jobs, and the command runs them
+  all; running it again changes nothing. F11 builds the command with no
+  module seed yet; EPIC-01 adds the seed users (`example.test`
+  addresses) and EPIC-02 the seed trip
+  ([test-strategy.md](../../test-strategy.md), section 3).
+- Until the Web client has a release, the backend's end-to-end smoke
+  set is tests under `tests/e2e/` that call the running `compose.yaml`
+  stack over HTTP: the health check answers `200` with the release
+  version, and the seed command has run. They are left out of the
+  ordinary test run, and the CI job `e2e-smoke` starts the stack and
+  runs them. The Playwright journeys join the same job when the Web
+  client has its first release (WF3).
 - The backend image is published to GitHub Container Registry for
   every release tag; a client's `compose.yaml` runs the image of the
   release its pinned contract came from.
@@ -566,6 +580,8 @@ line endings, because the work runs on macOS and on Windows
 | A replayed response keeps `Location`, `ETag`, `Content-Type`, and `Retry-After` and carries `Idempotent-Replayed: true` | Status and body only | Decided by the product owner before F7. A client reads a replayed create the same way as the first one and can tell the two apart. `Retry-After` was added after review round 1, so a replayed `429` keeps its wait, as the contract documents it. |
 | The WebSocket gateway is built with the first epic that sends an event to a screen | In this epic | The outbox already publishes to Redis; the gateway's rules (subscriptions, Former members) need trips |
 | Until the beta, production PostgreSQL is a Supabase project on the free plan, reached through the session pooler | Render Postgres free; Render Postgres Basic; Neon free | Decided by the product owner during F11 ([ADR-0008](../../adr/0008-production-postgres-on-supabase-until-the-beta.md)). Render's free database is deleted about six weeks after it is created, Render's paid one takes most of the 10 USD limit, and Neon's 100 compute-hours run out mid-month if the instance stays awake. |
+| Seed data is loaded by one seed command to which each module adds its own part | One seed script written now for the whole seed trip; no seed until EPIC-02 | Decided by the product owner during F11. The tables of the seed trip come with EPIC-01 and EPIC-02, and a module that owns its seed keeps it in step with its own migrations. |
+| Until the Web client has a release, the backend's end-to-end smoke set is HTTP tests against the `compose.yaml` stack | Playwright through the Web client now; a `curl` step in CI | Decided by the product owner during F11. There is no Web release to drive yet, and tests in `tests/e2e/` go through the failing-first and test-lock checks like any other test. |
 | Two environments until the beta: local in Docker, and production | A preview per pull request and a staging environment from Phase 1 | A team of two reviews in CI and locally; production has no real users before the beta. It saves the Render Pro plan and a second server to keep running. Staging is added before the beta. |
 | Mobile has two flavors; mock mode is a build setting | One flavor per environment, and one for mock | A flavor is needed only to install two apps on one phone |
 | Sentry takes errors from the backend, Web, and Mobile; Grafana Cloud takes traces, metrics, and alerts; both on free plans | Sentry alone; Google Cloud Observability with Firebase Crashlytics; a self-hosted stack | Both take OpenTelemetry and need no payment card. Sentry has SDKs for all three clients with release tags, and Grafana alerts on P95, job age, and the outbox. |
@@ -719,3 +735,4 @@ no two machines change the same code repository.
 | 3.5 | 2026-11-30 | Sections 2.3 and 4.1, as the product owner decided during F10 review: a database error reaches Sentry with its error type, SQLSTATE code, constraint, table, and column names, and the stack, but not the database's message or `DETAIL`, which quote the rejected value; other errors still go in full. One decision added to 5.1. |
 | 3.6 | 2026-11-30 | Section 2.5, as the product owner decided during F9: each handler re-checks the database and the platform keeps no record of the jobs it ran; the queue is a Redis stream with acknowledgement after the job and retry with backoff; jobs and handlers get a 60-second timeout and 5 attempts unless they set their own, up to 300 seconds and 10 retries. Three decisions added to 5.1. |
 | 3.7 | 2026-11-30 | Section 2.8, as the product owner decided during F11: Render's free Postgres is deleted about six weeks after it is created, so until the beta production PostgreSQL is a Supabase project on the free plan, reached through the session pooler, with a weekly `pg_dump` (ADR-0008); the worker's stop grace period is longer than its 20 seconds of waiting for jobs; the Web static site is added by WF3. One decision added to 5.1. |
+| 3.8 | 2026-11-30 | Section 2.8, as the product owner decided during F11: seed data is loaded by `python -m app.seed`, run by `compose.yaml` after the migrations, to which each module adds its own seed (EPIC-01 the users, EPIC-02 the seed trip); until the Web client has a release, the backend's end-to-end smoke set is HTTP tests in `tests/e2e/` against the stack, run by the CI job `e2e-smoke`. Two decisions added to 5.1. |
