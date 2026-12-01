@@ -3,7 +3,7 @@
 **Document type:** Epic Spec\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 3.13\
+**Version:** 3.14\
 **Stage:** 2--4, epic level\
 **Epic:** EPIC-11, first part, Phase 1\
 **Page version:** [TripMate EPIC-11 Spec artifact](https://claude.ai/artifact/U3abYrK3zy9Fm2CaQETpT2)
@@ -455,8 +455,9 @@ section 1) runs in mock mode; its integration card switches the same
 screens to the real API by configuration only.
 
 Mac 2 and Windows run no backend: their integration cards and manual
-checks use the dev API, which follows `develop` (2.8). Dev's
-`CORS_ORIGINS` setting allows `http://localhost:3000` and the Desktop
+checks use the dev API, which follows `develop` (2.8). The
+`CORS_ORIGINS` setting, which F18 builds, lists the origins a browser
+may call the API from; dev's allows `http://localhost:3000` and the Desktop
 window's origin as well as the dev Web address; production's allows
 its Web address only. Test accounts on dev use `example.test`
 addresses, except for an email the product owner must open, which only
@@ -713,6 +714,8 @@ flowchart LR
     F9 --> F11
     F10 --> F11
     F11 --> F18
+    F12 --> F18
+    F18 --> WF2
     CT1 --> F4
     CT1 --> F12
     F2 --> F12 --> CT2
@@ -799,3 +802,4 @@ no two machines change the same code repository.
 | 3.11 | 2026-11-30 | Section 2.7, as the product owner decided during F11 review: a new setting `APP_ENV` (`local` or `production`); in production `SENTRY_DSN`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`, and `ACCESS_TOKEN_PUBLIC_KEYS` are required at start-up. One decision added to 5.1. |
 | 3.12 | 2026-11-30 | Sections 2.2 and 2.6, found in F11's second review: the Token check and Settings rows no longer call `ACCESS_TOKEN_PUBLIC_KEYS` and the three telemetry settings optional everywhere; they are optional only when `APP_ENV` is `local`, as 2.7 and 5.1 decided in 3.11. No decision changed. |
 | 3.13 | 2026-12-01 | Sections 2.8 to 2.12, 5.1, and 6, as the product owner decided: two hosted environments, dev and production, each on Render with a Supabase project; every code repository gets `develop` as its default branch, where cards merge and which dev follows; production gets a release only when the product owner asks, through a release pull request from `develop` to `main` that CI tags and deploys, with no step by hand (new card F18); the environment F11 sets up becomes dev, and production is created at the first release; staging is written but not created; Mac 2 and Windows build against dev, whose `CORS_ORIGINS` also allows `localhost:3000` and the Desktop origin; contract tags follow merges to `develop`. The local stack also runs Mailpit, which receives every email; EPIC-01 card B9 adds it ([EPIC-01 spec](../epic-01/spec.md), section 4.3). |
+| 3.14 | 2026-12-01 | Section 2.11 and the card graph, as the product owner decided: F18 builds the `CORS_ORIGINS` setting, which no card built; F18 also follows F12, whose contract publishing it moves to `develop`; WF2, whose WF2-2 check now runs against dev, follows F18. |
