@@ -3,7 +3,7 @@
 **Document type:** Test Strategy and AI Evaluation Plan\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 1.6\
+**Version:** 1.7\
 **Stage:** 4. SOW / Planning\
 **Page version:** [TripMate Test Strategy artifact](https://claude.ai/artifact/9ES7U3oo9wzvNqkkpafWx9)
 
@@ -86,12 +86,12 @@ section 9.2. This table says which tests run in each.
 |-------------|----------------------|-----------|
 | Local | U, P, I, A, S | Scripted adapters |
 | CI on GitHub Actions | U, P, I, A, C, S, the translation check, and the end-to-end smoke set against the local stack in Docker | Scripted adapters; PostgreSQL and Redis as service containers; seed data |
-| Staging, from the beta (Phase 7) | The Web journeys, the journeys run by hand on Mobile and Desktop, Desktop update tests, the AI evaluation with live providers, release checks, the beta | Claude and Google Maps with test keys and low quotas |
+| Dev, from EPIC-11 card F18 | The integration cards of Web and Mobile, and the manual checks of Mac 2 and Windows; seed data and test accounts only | Scripted adapters, or test keys with low quotas |
+| Staging, once created (EPIC-11 spec, section 2.8) | The Web journeys, the journeys run by hand on Mobile and Desktop, Desktop update tests, the AI evaluation with live providers, release checks, the beta | Claude and Google Maps with test keys and low quotas |
 | Production | No test writes data there; monitoring and alerts only | Live |
 
 Until staging exists, the journeys run by hand at the end of a phase use
-the local stack, with Mobile on an emulator or a phone on the same
-network.
+dev, with Mobile on an emulator or a phone.
 
 **Test data**
 
@@ -507,3 +507,4 @@ proved.
 | 1.4 | 2026-11-23 | Follows the new development flow: a card's tests are written before the code from the test cases in its epic spec (section 1, section 9); every pull request runs the flow checks, and mutation testing when a rule file changes (section 4, decision in 10.1); the product owner reviews High-risk cards only (section 4 diagram). |
 | 1.5 | 2026-11-23 | The product owner answered two Phase 0 questions, now decisions in 10.1: supported versions (the last two major versions of iOS and the browsers; Android 10 and later), and the model that judges rubric items (a stronger Claude model than the assistant's, named in the EPIC-04 spec). Until the beta the full AI evaluation runs when the assistant changes and before a release, not nightly (sections 2, 4, 7.4), to stay within the monthly cost limit. |
 | 1.6 | 2026-11-30 | Section 5.1: AUTH-06 and AUTH-07 are in the MVP and get their rows; AUTH-01 and AUTH-02 follow the EPIC-01 spec as reviewed. Section 5.12 no longer lists AUTH-06. |
+| 1.7 | 2026-11-30 | Section 3: the dev environment, which follows `develop`, runs the integration cards of Web and Mobile and the manual checks; until staging exists, the journeys run by hand use dev; staging is created when it is needed. |

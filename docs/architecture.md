@@ -3,7 +3,7 @@
 **Document type:** Software Architecture Document\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 1.15\
+**Version:** 1.16\
 **Stage:** 3. UI/UX & Software Architecture Design\
 **Page version:** [TripMate Software Architecture artifact](https://claude.ai/artifact/JQa8y2nWNf9HWzzdtJ9ZiB)
 
@@ -455,8 +455,8 @@ Singapore region, the closest region to the first users in Vietnam. It runs the
 containers of section 3: at least two API instances behind the
 platform's HTTPS load balancer, one worker, and one scheduler.
 
-Until the beta, production is smaller: one instance runs the API, the
-worker, and the scheduler together, Redis uses Render's free Key Value
+Until the beta, dev and production are smaller: each is one instance
+that runs the API, the worker, and the scheduler together, Redis uses Render's free Key Value
 plan, and PostgreSQL is a Supabase project on the free plan in
 Singapore, with no point-in-time recovery
 ([ADR-0008](adr/0008-production-postgres-on-supabase-until-the-beta.md)).
@@ -484,8 +484,9 @@ Render was chosen against these needs:
 |-------------|---------|------|
 | Local | Development | Docker Compose with PostgreSQL and Redis; test API keys |
 | CI | Every pull request: the tests and the end-to-end smoke set, against the local stack in Docker | Seed data |
-| Staging | Added before the beta (Phase 7): release candidates, Desktop update tests, beta | Test data only |
-| Production | Until the beta: the product owner and one or two first users, on the smaller setup of 9.1. From the beta: real groups. | Real data |
+| Dev | Follows `develop` in every code repository: Mac 2, Windows, and phones build against it, on the smaller setup of 9.1 | Seed data and test accounts |
+| Staging | Written but not created; created when release candidates, Desktop update tests, or the beta need it | Test data only |
+| Production | Gets a release when the product owner asks, through a release pull request from `develop` to `main`. Until the beta: the product owner and one or two first users, on the smaller setup of 9.1. From the beta: real groups. | Real data |
 
 ### 9.3 Delivery
 
@@ -604,7 +605,7 @@ tripmate/
 |----------|------------------------|-----|
 | Authentication built into the backend, with rotating refresh tokens | A hosted identity service (Supabase Auth, Clerk, Auth0) | [ADR-0005](adr/0005-authentication-built-into-the-backend.md) |
 | Render, a managed PaaS, in Singapore | AWS from the start; a self-managed server; Railway; DigitalOcean App Platform | No: reversible, since the backend ships as a container |
-| Until the beta, production PostgreSQL on Supabase's free plan | Render Postgres free, which is deleted after about six weeks; Render Postgres Basic, most of the 10 USD limit; Neon free, whose compute-hours run out mid-month | [ADR-0008](adr/0008-production-postgres-on-supabase-until-the-beta.md) |
+| Until the beta, dev and production PostgreSQL on Supabase's free plan, one project each | Render Postgres free, which is deleted after about six weeks; Render Postgres Basic, most of the 10 USD limit; Neon free, whose compute-hours run out mid-month | [ADR-0008](adr/0008-production-postgres-on-supabase-until-the-beta.md) |
 | Taskiq for background jobs | Celery, which runs jobs as synchronous functions; SAQ | No: a job is a plain `async` function, so another library changes only the worker entry point |
 | Anthropic Claude through LangChain | OpenAI, Google Gemini | No: models are configuration |
 | Google Maps Platform behind a provider interface | Goong, Mapbox | [ADR-0006](adr/0006-google-maps-platform-behind-a-provider-interface.md) |
@@ -614,7 +615,7 @@ tripmate/
 | One repository per part, with shared contracts and translations in `tripmate-contracts` | One repository for backend, Web, and Mobile | No |
 | Cloudflare R2 for files, through the S3 API | AWS S3, Backblaze B2, a Vietnamese provider | No: any S3-compatible store works with a configuration change |
 | Desktop on Linux in the MVP, with the Wayland and GNOME limits in section 8.3 | Linux after the MVP | No: a scope decision, recorded in prd.md |
-| Resend for account emails, behind an `EmailSender` interface | Postmark, Amazon SES | No: another provider is a new class behind the interface |
+| Resend for account emails, behind an `EmailSender` interface; Mailpit through SMTP on the local stack and in CI; from `no-reply@` on the subdomain `mail.` once the domain is verified before the beta | Postmark, Amazon SES; a fake that writes to the log | No: another provider is a new class behind the interface |
 
 The three ADRs were written on 2026-11-19 with the product owner's
 agreement. The other decisions need no ADR, for the reason given in
@@ -647,3 +648,4 @@ the table.
 | 1.13 | 2026-11-26 | Section 11: the backend pins a `tripmate-contracts` commit by its SHA for the error code text check (card F4), until CT2 adds tags. |
 | 1.14 | 2026-11-30 | Following the EPIC-01 spec: Resend sends password reset and email verification emails, now in the MVP (sections 2, 10, and 12.1); the open question on the email service is closed, and account deletion is needed before the App Store submission (section 12.2). |
 | 1.15 | 2026-11-30 | Sections 9.1 and 12.1, as the product owner decided during F11: until the beta, production PostgreSQL is a Supabase project on the free plan in Singapore, because Render's free Postgres is deleted about six weeks after it is created ([ADR-0008](adr/0008-production-postgres-on-supabase-until-the-beta.md)). Redis stays on Render's free Key Value plan. |
+| 1.16 | 2026-11-30 | Sections 9.1, 9.2, and 12.1, as the product owner decided: two hosted environments until the beta, dev and production, each on one Render instance with a Supabase project; dev follows `develop`, and production gets a release when the product owner asks; staging is written but not created. Following the EPIC-01 spec, Mailpit receives account emails on the local stack and in CI, dev and production send from Resend's test address until the beta, and the subdomain `mail.` is verified before the beta. |

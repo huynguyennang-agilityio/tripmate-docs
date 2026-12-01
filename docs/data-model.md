@@ -3,7 +3,7 @@
 **Document type:** Data Model (Database ERD)\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 1.9\
+**Version:** 1.10\
 **Stage:** 3. UI/UX & Software Architecture Design\
 **Page version:** [TripMate Data Model artifact](https://claude.ai/artifact/KBoRVLJ5qWK3f87PPDLV3H)
 
@@ -104,6 +104,7 @@ erDiagram
         timestamptz expires_at
         timestamptz used_at
         timestamptz sent_at
+        timestamptz failed_at
     }
     TRIPS {
         uuid id PK
@@ -525,3 +526,4 @@ closes. Once closed it never changes (FR-03).
 | 1.7 | 2026-11-26 | Outbox, following card F8 of EPIC-11: `outbox_events` gains `created_at` and a unique `(trip_id, trip_seq)`; the new table `outbox_trip_seqs` keeps each trip's last `trip_seq` so numbering has no gap and survives the cleanup of published rows (sections 1, 2.4, 4, and 6.2). |
 | 1.8 | 2026-11-27 | Section 6.3, following card F7 of EPIC-11: the columns of `idempotency_keys`, with the method and path, the stored headers, and `completed_at` for a request still running, its two unique keys, and the rule that exactly one owner is set. |
 | 1.9 | 2026-11-30 | Following the EPIC-01 spec: `sessions` gains `device_id`, `client_kind`, `created_at`, and `replaced_at`, with one open session per user and device; `users` gains `email_verified_at`; the new table `email_tokens` holds password reset and email verification links (sections 1, 2.1, and 4). |
+| 1.10 | 2026-11-30 | `email_tokens` gains `failed_at`, set when the email service refuses the email for good, so the worker and the scheduler leave the row ([EPIC-01 spec](specs/epic-01/spec.md), section 4.3). |

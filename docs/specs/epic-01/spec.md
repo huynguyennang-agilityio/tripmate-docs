@@ -3,7 +3,7 @@
 **Document type:** Epic Spec\
 **Product:** TripMate\
 **Status:** Proposed\
-**Version:** 1.6\
+**Version:** 1.7\
 **Stage:** 2--4, epic level\
 **Epic:** EPIC-01, Phase 1\
 **Page version:** [TripMate EPIC-01 Spec artifact](https://claude.ai/artifact/CDUhq8v5rqC2f3neCN53Rs)
@@ -229,15 +229,41 @@ This epic adds:
 - `users.email_verified_at`, empty until the email is verified.
 - The table `email_tokens`: one row per link sent, with the user, the
   purpose (`password_reset` or `email_verification`), the token's hash,
-  the language of the email, `expires_at`, `used_at`, and `sent_at`. At
-  most one unused row per user and purpose.
+  the language of the email, `expires_at`, `used_at`, `sent_at`, and
+  `failed_at`. At most one unused row per user and purpose.
 
 Emails are sent by the worker. The API writes the `email_tokens` row
 in its transaction and enqueues a job after the commit; every minute
 the scheduler also enqueues rows whose `sent_at` is empty, so losing
 Redis loses no email ([architecture.md](../../architecture.md),
-section 10). The job sends through Resend behind an `EmailSender`
-interface; development and tests use a fake that records each message.
+section 10). The job sends through an `EmailSender` interface, chosen
+by the setting `EMAIL_SENDER`:
+
+| Where | Sender | Where the email arrives |
+|-------|--------|-------------------------|
+| Dev and production | Resend, with the key in `RESEND_API_KEY` | The user's inbox |
+| The local stack on Mac 1, and CI | SMTP to Mailpit, a service in `compose.yaml` | Mailpit only: its page at `localhost:8025` for a person, its HTTP API for the end-to-end tests; nothing leaves the machine |
+| Unit and integration tests | A fake in memory | The test reads it |
+
+The links start with the setting `WEB_BASE_URL`: `http://localhost:3000`
+on the local stack, and the Web address on dev and in production. Mac
+2 and Windows build against dev (EPIC-11 spec, section
+2.11), so a manual check on a phone opens the link from the product
+owner's inbox. The sender is
+the setting `EMAIL_FROM`. Until the beta TripMate has no domain, so
+dev and production send from Resend's test address, which reaches only the
+email of the product owner's Resend account; the first users before the
+beta get no email, see "Not verified" on Profile, and ask the product
+owner for a new password. Before the beta the product owner verifies
+the subdomain `mail.` of the TripMate domain in Resend, and `EMAIL_FROM`
+becomes `TripMate <no-reply@mail.` followed by the domain
+([mvp-roadmap.md](../../../mvp-roadmap.md), section 8).
+
+When Resend refuses an email for good (an answer of `4xx` other than
+`429`), the row gets `failed_at`, the job and the scheduler leave it,
+and Sentry gets a warning without the email address. A `429`, such as
+the free plan's 100 emails a day, or no answer, leaves the row to be
+tried again.
 The email is in Vietnamese or English, following the language of the
 request that asked for it. Resend receives the email address, the
 display name, and the link only ([security.md](../../security.md),
@@ -267,6 +293,10 @@ without the email ([security.md](../../security.md), section 4).
 | Password reset by email (AUTH-06) is in the MVP | The product owner resets passwords by hand during the beta | Decided by the product owner on 2026-11-30, so that no beta user is stuck. The PRD moves AUTH-06 to P0. |
 | Resend sends the emails | Postmark; Amazon SES | Decided by the product owner on 2026-11-30. Its free plan covers the beta, it has a Python SDK, and setting up the domain is quick. It sits behind `EmailSender`, so another provider is a new class. |
 | Emails are sent by the worker, from the `email_tokens` row | The API calls Resend during the request | The API answers at once and takes the same time whether or not an account exists, and a Resend outage fails no request. Account emails are not trip events, so they do not use the outbox, which numbers each trip's events. |
+| On the local stack and in CI, emails go to Mailpit through SMTP | A fake that writes to the log; a development-only endpoint that lists the emails | Decided by the product owner on 2026-11-30. The worker runs in its own container, so a fake in memory cannot be read by a person or an end-to-end test. Mailpit has a page for the manual checks and an API for the tests, and nothing leaves the machine. |
+| Until the beta, dev and production send from Resend's test address; the TripMate domain is verified in Resend before the beta | Buy the domain now | Decided by the product owner on 2026-11-30. Resend sends to anyone only from a verified domain, and the domain is bought before the beta (EPIC-11 spec, 5.1). Until then only the product owner gets the emails; the one or two first users are helped by hand. |
+| Emails come from `no-reply@` on the subdomain `mail.` | The domain itself | Decided by the product owner on 2026-11-30. If emails are marked as spam, only the subdomain's reputation suffers, not the domain of `app.` and `api.`. |
+| A refusal of Resend is final, and the row gets `failed_at` | Try every refusal again | A refusal, such as an address the test sender may not reach, would otherwise be sent again every minute by the scheduler |
 | The links in emails open the Web, on every platform | Universal Links and App Links into the app | One page serves every client, and Mobile needs no link handling in the MVP |
 | Setting a new password signs nobody in, and ends every session | Sign in on the device that opened the link | A leaked link cannot make a session, and whoever holds an old session loses it |
 | The reset confirm and email verification take no `Idempotency-Key` | A key on every `POST` | A used link is refused, and verifying twice changes nothing, so a repeat cannot do anything twice |
@@ -361,7 +391,7 @@ flowchart LR
 | B6 | `AUTH-02 Devices list and ending devices` | M | High | B4 | `GET /v1/auth/sessions` marks the current one; `DELETE /v1/auth/sessions/{id}` refuses the current one; `POST /v1/auth/sessions/end-others`; an ended device's next refresh fails |
 | B7 | `AUTH-03 Read and edit the profile` | S | Low | B2 | `GET` and `PATCH /v1/me` with the display name rules; no way to read another user |
 | B8 | `FR-01 Protected endpoints test` | S | Low | B5, B6, B7, B11, B12 | A test generated from the contract: every endpoint except the public ones of 4.2 and the health check refuses a missing, expired, or forged token |
-| B9 | `AUTH-06 Email sender` | S | Low | B0 | `EmailSender` with Resend and a fake; the send job and the scheduler query of 4.3; the two emails in both languages; the Resend key read from the secret store |
+| B9 | `AUTH-06 Email sender` | S | Low | B0 | `EmailSender` with Resend, SMTP, and a fake in memory; Mailpit in `compose.yaml`; the settings `EMAIL_SENDER`, `RESEND_API_KEY`, `EMAIL_FROM`, and `WEB_BASE_URL` in `.env.example`; the send job, `failed_at`, and the scheduler query of 4.3; the two emails in both languages. The product owner creates the Resend account and puts the key in the Render environment group. |
 | B10 | `AUTH-06 Request a password reset` | M | High | B2, B9 | `POST /v1/auth/password-reset` always answers `202` with the same body; the `email_tokens` migration; the limits of 2.6 |
 | B11 | `AUTH-06 Set a new password` | S | High | B4, B10 | `POST /v1/auth/password-reset/confirm`: the password rules, a link that works once for 30 minutes, every session ended, no session made |
 | B12 | `AUTH-07 Email verification` | M | High | B2, B9 | Register sends the email; `POST /v1/auth/email-verification` and `POST /v1/me/email-verification/resend`; `GET /v1/me` returns `email_verified` |
@@ -390,9 +420,9 @@ flowchart LR
 | W6a | `AUTH-02 Devices on Profile (Web, mock)` | S | Low | W3a, W5a | List with the current device marked; end one device; sign out other devices | [Web prototype](https://claude.ai/artifact/4prwGmgBsXBv5Jvnc3aEUo) |
 | W6b | `AUTH-02 Devices on Profile (Web, integration)` | XS | Low | C1, W6a | Ending a device on the local stack signs that device out | [Web prototype](https://claude.ai/artifact/4prwGmgBsXBv5Jvnc3aEUo) |
 | W7a | `AUTH-06 Forgot password and Set a new password (Web, mock)` | S | Low | W2a | Forgot password shows one message for any email; the page Set a new password follows the rules of 2.6 and sends the user to Sign in | Not in the prototype yet: added to it before the card starts |
-| W7b | `AUTH-06 Forgot password and Set a new password (Web, integration)` | XS | Low | C1, W7a | A reset through the fake email sender on the local stack | As W7a |
+| W7b | `AUTH-06 Forgot password and Set a new password (Web, integration)` | XS | Low | C1, W7a | A reset through Mailpit on the local stack | As W7a |
 | W8a | `AUTH-07 Email verification (Web, mock)` | S | Low | W5a | The page Email verified; "Not verified" and Send again on Profile | As W7a |
-| W8b | `AUTH-07 Email verification (Web, integration)` | XS | Low | C1, W8a | A verification through the fake email sender on the local stack | As W7a |
+| W8b | `AUTH-07 Email verification (Web, integration)` | XS | Low | C1, W8a | A verification through Mailpit on the local stack | As W7a |
 
 ### 6.4 Mobile: `tripmate-mobile`
 
@@ -430,7 +460,7 @@ Desktop has no screens of its own, so its cards are not split.
 |-------|--------------------------|
 | C0 | The draft contract: every request, response, and error code the screens need, before the mock cards start |
 | B3 and W2a | Register and sign in through the API on the local stack, and the same screens against the mock |
-| B11 and W7a | A password reset through the API on the local stack with the fake email sender, and the same screens against the mock |
+| B11 and W7a | A password reset through the API on the local stack with Mailpit, and the same screens against the mock |
 | B8 | Every backend row of section 3 has a passing test, before the contract is released |
 | The last card | Every row of section 3 has a passing test on every client it names; sign in, edit the profile, and end a device on Web, Mobile, and Desktop |
 
@@ -565,7 +595,9 @@ it adds no expected result of its own. The columns are those of the
 | B9-2 | Edge | The job runs twice for the same row | One email | I |
 | B9-3 | Error | Resend answers an error, or does not answer in time | The row stays unsent and the job is tried again; the error is logged without the email address | I |
 | B9-4 | Main | An unsent row older than a minute, with the queue emptied | The scheduler enqueues it again, and it is sent | I |
-| B9-5 | Main | Development and tests | The fake sender records the message; nothing leaves the machine | U |
+| B9-5 | Main | `EMAIL_SENDER` set to SMTP on the local stack | The email is in Mailpit, with the link starting with `WEB_BASE_URL`; nothing leaves the machine | I |
+| B9-8 | Error | Resend refuses the email with a `4xx` other than `429` | The row gets `failed_at`; neither the job nor the scheduler sends it again; Sentry gets a warning without the email address | I |
+| B9-9 | Edge | Resend answers `429` | The row stays unsent and is tried again later | I |
 | B9-6 | Main | Each purpose, in Vietnamese and in English | The subject and text in the row's language; the link points to the Web page of the purpose | U |
 | B9-7 | Error | Production with no Resend key | The worker does not start, and says which setting is missing | U |
 
@@ -707,7 +739,7 @@ Vietnamese and in English.
 | W7-4 | a | Error | `410 auth.link_expired` | The message, with a way to ask for a new link | S |
 | W7-5 | a | Error | `400` with each password field code | The message at the field; what was typed stays | S |
 | W7-6 | a | Edge | The page has loaded | The address bar no longer shows the token, and no storage holds it | U |
-| W7-7 | b | Main | An account on the local stack | Ask for a link, open it from the fake sender, set a new password, and sign in with it | E |
+| W7-7 | b | Main | An account on the local stack | Ask for a link, open it from Mailpit, set a new password, and sign in with it | E |
 
 **W8 Email verification**
 
@@ -718,7 +750,7 @@ Vietnamese and in English.
 | W8-3 | a | Main | Profile with `email_verified: false` | "Not verified" and Send again | S |
 | W8-4 | a | Main | Send again | A message that the email was sent | S |
 | W8-5 | a | Error | `429 rate.limited` on Send again | The rate limit message, with the wait from `Retry-After` | S |
-| W8-6 | b | Main | Register on the local stack and open the link from the fake sender | Profile shows the email as verified after a reload | E |
+| W8-6 | b | Main | Register on the local stack and open the link from Mailpit | Profile shows the email as verified after a reload | E |
 
 ### 7.4 Mobile
 
@@ -741,8 +773,8 @@ each:
 | M3-4 | a | Edge | The app starts with a refresh token that is answered `401 auth.session_ended` | The token is deleted; Welcome | S |
 | M3-5 | a | Main | The iOS token file | Its Data Protection is `complete` and it is excluded from backup; the Android token file is excluded from Auto Backup | U |
 | M3-6 | b | Edge | Signed in on the `dev` flavor, then the app is deleted and installed again, on iOS and on Android | Welcome: the user must sign in | M |
-| M7-1 | b | Main | Forgot password in the app; the link from the fake sender opened in the phone's browser | The new password is set on the Web page, and the user signs in with it in the app | M |
-| M8-1 | b | Main | Register in the app; open the link from the fake sender in the phone's browser | Profile shows the email as verified when it is opened again | M |
+| M7-1 | b | Main | Forgot password in the app, against dev with the product owner's account; the link from the product owner's inbox opened in the phone's browser | The new password is set on the Web page, and the user signs in with it in the app | M |
+| M8-1 | b | Main | Register in the app against dev with the product owner's email; open the link from that inbox in the phone's browser | Profile shows the email as verified when it is opened again | M |
 
 ### 7.5 Desktop
 
@@ -780,3 +812,4 @@ Checked by hand on macOS, Windows, and Ubuntu LTS.
 | 1.4 | 2026-11-23 | Follows the new development flow. Every card has a risk level (section 6): the cards that change the contract, a table, tokens, or sessions are High, the others Low. Section 7 is new: the test cases of every card, with error and edge cases and their expected results. Writing them found seven points the spec did not decide, now open questions in 5.2: the client kind, a second sign-in from one device, a refresh token never issued, two refreshes at once, the codes for ending a device, the email in a profile edit, and where the display name in trips is tested. B0 adds this epic's IDs to the requirement-to-test report. |
 | 1.5 | 2026-11-23 | Approved by the product owner, with every proposed answer. The nine open questions are now decisions in 5.1: no `Idempotency-Key` on sign-in and refresh, the client kind in the body, one session per device ID, the answers of refresh for an unknown token and for the same token sent twice, the codes for ending a device (added to 2.5), the email in a profile edit, the display name in trips moved to the EPIC-02 spec (case B7-6 removed), and no password reset in the app during the MVP. |
 | 1.6 | 2026-11-30 | Reviewed again with the product owner; Status back to Proposed until the new text is approved. Password reset (AUTH-06) and email verification that never blocks (AUTH-07) are in this epic, sent by the worker through Resend; their links open the Web on every platform (2.6, 2.7, cards B9 to B12, W7, W8, M7, M8: 49 cards). A password has at most 128 characters. A replaced refresh token presented again within 30 seconds from the same device gets new tokens; a session ends 180 days after sign-in; a second sign-in ends the earlier session only for the same user and device. Mobile keeps the refresh token so that deleting the app deletes it: on iOS a file in the app's sandbox instead of the Keychain (security.md, section 2.1). Deleting the account is a release gate before the App Store. Decisions in 5.1, cards in 6, and cases in 7 follow. |
+| 1.7 | 2026-11-30 | How emails are sent, as the product owner decided: on the local stack and in CI they go through SMTP to Mailpit, where a person and the end-to-end tests open the links; the settings `EMAIL_SENDER`, `RESEND_API_KEY`, `EMAIL_FROM`, and `WEB_BASE_URL`; until the beta dev and production send from Resend's test address, which reaches only the product owner, and the subdomain `mail.` of the TripMate domain is verified before the beta; a refusal of Resend is final and sets `email_tokens.failed_at` (4.3, decisions in 5.1, card B9, cases B9-5, B9-8, B9-9, W7-7, W8-6; M7-1 and M8-1 run against dev with the product owner's email, since Mac 2 runs no backend). |
