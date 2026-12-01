@@ -3,7 +3,7 @@
 **Document type:** Information Architecture\
 **Product:** TripMate\
 **Status:** Approved\
-**Version:** 1.3\
+**Version:** 1.4\
 **Visual version:** [TripMate Information Architecture artifact](https://claude.ai/artifact/Uy8kTUhj6nb78edcH64pGS)\
 **Stage:** 3. UI/UX & Software Architecture Design
 
@@ -34,7 +34,7 @@ only finish one action (for example "Mark paid") are not places.
 | Place | Holds | Requirements |
 |-------|-------|--------------|
 | Welcome | Sign in and register, with Google or email and password | AUTH-01, AUTH-05 |
-| Forgot password | Request a reset link, then set a new password. After the MVP | AUTH-06 |
+| Forgot password | Request a reset link, then set a new password on the Web page the link opens | AUTH-06 |
 | Profile setup | Display name and avatar, once after registering | AUTH-03, AUTH-04 |
 | My trips | Home. The user's trips grouped as Happening now, Upcoming, Past, and Archived | TRIP-01, TRIP-07 |
 | Profile | The user's profile, trip counts, sign out | AUTH-02, AUTH-03 |
@@ -63,7 +63,7 @@ for after the MVP.
 flowchart LR
     subgraph Auth["Sign in"]
         Welcome
-        Forgot["Forgot password"]:::later
+        Forgot["Forgot password"]
         Setup["Profile setup"]
     end
     subgraph Home["Home"]
@@ -88,7 +88,7 @@ flowchart LR
         Edit["Edit trip"]
         Summary["Trip summary"]:::later
     end
-    Welcome -.-> Forgot
+    Welcome --> Forgot
     Welcome -->|first time| Setup --> MyTrips
     Welcome -->|returning| MyTrips
     MyTrips --> Profile
@@ -337,3 +337,4 @@ flowchart TD
 | 1.1 | 2026-11-18 | Added the Global User Journey (section 6) and six High-level User Flow Diagrams (section 7); status set to Proposed. |
 | 1.2 | 2026-11-18 | Status: Approved by the product owner. No content changes. |
 | 1.3 | 2026-11-18 | Flow 7.2 follows the new voting rules in prd.md: the Author's Vote starts as Yes, and a tie once everyone has voted is Rejected. A Decision is changed later by editing in Plan or, while Confirmed, by Propose a change on the item (COL-11). |
+| 1.4 | 2026-12-01 | Forgot password is in the MVP, as the EPIC-01 spec decided (AUTH-06): it is no longer marked for after the MVP, and its arrow from Welcome is solid. |

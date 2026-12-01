@@ -2,8 +2,8 @@
 
 **Document type:** Epic Spec\
 **Product:** TripMate\
-**Status:** Proposed\
-**Version:** 1.7\
+**Status:** Approved\
+**Version:** 1.8\
 **Stage:** 2--4, epic level\
 **Epic:** EPIC-01, Phase 1\
 **Page version:** [TripMate EPIC-01 Spec artifact](https://claude.ai/artifact/CDUhq8v5rqC2f3neCN53Rs)
@@ -68,7 +68,7 @@ flowchart LR
 | Password | At least 10 and at most 128 characters, not on the list of common passwords ([security.md](../../security.md), section 2). The length is checked before the password is hashed. |
 | Display name | Required at registration: 1 to 40 characters after trimming, any script, no line breaks |
 | After registering | The user is signed in at once: the response carries the tokens, as sign-in does. A verification email is sent (2.7). |
-| First screen | Profile setup, then My trips. If the user came from an Invitation link, the Invitation preview follows ([information-architecture.md](../../information-architecture.md), section 7.1) |
+| First screen | Profile setup, then My trips. Going on to the Invitation preview when the user came from an Invitation link is built in the EPIC-02 spec, when Invitations exist (5.1) |
 
 ### 2.2 Sign in (AUTH-01)
 
@@ -110,7 +110,7 @@ stateDiagram-v2
 
 | Rule | Detail |
 |------|--------|
-| What the profile shows | Display name, email (read only) with "Not verified" and Send again until it is verified (2.7), the number of trips by group, signed-in devices, Sign out |
+| What the profile shows | Display name, email (read only) with "Not verified" and Send again until it is verified (2.7), signed-in devices, Sign out. The number of trips by group is added in the EPIC-02 spec, when trips exist (5.1) |
 | What can be edited | The display name, with the rules of 2.1 |
 | Who | Only the user, through `/v1/me`; there is no endpoint that reads or edits another user's profile |
 | Where a display name shows | Everywhere the user appears in a trip, for every Member, after the next load or realtime update |
@@ -119,9 +119,10 @@ stateDiagram-v2
 
 | Status | Code | When |
 |--------|------|------|
-| `400` | `request.invalid` with `fields` | Email malformed; password or display name breaks a rule. Field codes: `auth.password_too_short`, `auth.password_too_long`, `auth.password_too_common`, `profile.display_name_invalid` |
+| `400` | `request.invalid` with `fields` | Email malformed; password or display name breaks a rule. Field codes: `auth.email_invalid`, `auth.password_too_short`, `auth.password_too_long`, `auth.password_too_common`, `profile.display_name_invalid` |
 | `401` | `auth.invalid_credentials` | Wrong email or password |
 | `401` | `auth.session_ended` | A refresh for a session that was ended or revoked |
+| `403` | `auth.origin_refused` | A Web refresh whose `Origin` is not the Web's address ([security.md](../../security.md), section 4) |
 | `404` | `auth.session_not_found` | Ending a session that is not the caller's, or an unknown ID |
 | `409` | `auth.email_taken` | Register with an email that has an account |
 | `410` | `auth.link_expired` | A password reset or verification link that is unknown, used, or expired; the answer does not say which |
@@ -203,7 +204,7 @@ section 3.1. This epic builds all of them except
 | `POST /v1/auth/login` | None | Not taken (5.1) | The body names the client kind (5.1) |
 | `POST /v1/auth/refresh` | Refresh token | Not taken (5.1) | Web sends the cookie; Mobile and Desktop send the token in the body |
 | `POST /v1/auth/logout` | Access | -- | Web also clears the cookie |
-| `GET /v1/auth/sessions`, `DELETE /v1/auth/sessions/{id}`, `POST /v1/auth/sessions/end-others` | Access | -- | `end-others` is new in this epic; api-design.md lists it in the same change |
+| `GET /v1/auth/sessions`, `DELETE /v1/auth/sessions/{id}`, `POST /v1/auth/sessions/end-others` | Access | -- | `end-others` is new in this epic; api-design.md lists it in the same change. `DELETE` and `end-others` answer `204` |
 | `GET /v1/me`, `PATCH /v1/me` | Access | -- | No `If-Match`: only the user changes their profile. `GET` returns `email_verified`. |
 | `POST /v1/auth/password-reset` | None | Required | Always `202` with the same body (2.6) |
 | `POST /v1/auth/password-reset/confirm` | The link's token, in the body | Not taken (5.1) | `204`; ends every session |
@@ -314,6 +315,15 @@ without the email ([security.md](../../security.md), section 4).
 | "A changed display name shows in every trip" is built and tested in the EPIC-02 spec | A test in this epic with a made-up trip | Trips do not exist before EPIC-02. Its membership card reads the name from `users` and keeps no copy. |
 | On Mobile, deleting the app deletes the refresh token: iOS keeps it in a file in the app's sandbox, not in the Keychain | `flutter_secure_storage` on both platforms, which uses the Keychain on iOS | Decided by the product owner on 2026-11-30. A Keychain item outlives the app, so a reinstalled app would start signed in. Data Protection `complete` keeps the file encrypted while the phone is locked. |
 
+| The Web integration cases (`b`) run in CI, on the stack of `compose.yaml` that the job `e2e-smoke` starts; the Mobile `b` cases are run by hand with the `dev` flavor against dev | Every machine runs the local stack | Decided by the product owner on 2026-12-01. Windows and Mac 2 run no backend (EPIC-11 spec, section 2.11). In this spec, "the local stack" in a Web `b` case is that CI stack, and on Mobile it is dev. |
+| The number of trips on Profile, and the Invitation preview after Profile setup, are built in the EPIC-02 spec | `GET /v1/me` returns trip counts that stay at zero until EPIC-02 | Decided by the product owner on 2026-12-01. Trips and Invitations do not exist before EPIC-02, and no endpoint of 4.2 counts trips. |
+| The Web build in the Desktop shell is its own Web card, W9 | D2 changes both `tripmate-web` and `tripmate-desktop` | Decided by the product owner on 2026-12-01. A card changes one repository. W9 sends the client kind `desktop`, sends the refresh token in the body, and keeps it through the command of D1. |
+| B9 adds the `email_tokens` table, so B9 is High | The table in B10 | Decided by the product owner on 2026-12-01. B9's send job and scheduler query read the table, and B12 needs it without depending on B10. |
+| A malformed email is the field code `auth.email_invalid` | `request.invalid` with no field code | Decided by the product owner on 2026-12-01. The screen shows it at the email field, like the other rules. |
+| A Web refresh from another `Origin` returns `403 auth.origin_refused` | `401 auth.session_ended` | Decided by the product owner on 2026-12-01. A cross-site request must not end the user's session, and the code tells a misconfigured client apart from an ended session. |
+| `end-others` returns `204` | `200` with a body | Decided by the product owner on 2026-12-01. Like `DELETE`, it has nothing to return. |
+| A change that breaks the last draft fails C1; an added operation or field is named and passes | The check only names every difference | Decided by the product owner on 2026-12-01. The mock cards were built against the draft, so a break needs a new draft before the release. |
+
 ### 5.2 Open questions
 
 None.
@@ -375,7 +385,7 @@ flowchart LR
     C1 --> MB["M1b to M8b<br/>Mobile, integration"]
     WA --> WB
     MA --> MB
-    WB --> D1 --> D2
+    WB --> D1 --> W9 --> D2
 ```
 
 ### 6.1 Backend: `tripmate-backend`, module `identity`
@@ -391,8 +401,8 @@ flowchart LR
 | B6 | `AUTH-02 Devices list and ending devices` | M | High | B4 | `GET /v1/auth/sessions` marks the current one; `DELETE /v1/auth/sessions/{id}` refuses the current one; `POST /v1/auth/sessions/end-others`; an ended device's next refresh fails |
 | B7 | `AUTH-03 Read and edit the profile` | S | Low | B2 | `GET` and `PATCH /v1/me` with the display name rules; no way to read another user |
 | B8 | `FR-01 Protected endpoints test` | S | Low | B5, B6, B7, B11, B12 | A test generated from the contract: every endpoint except the public ones of 4.2 and the health check refuses a missing, expired, or forged token |
-| B9 | `AUTH-06 Email sender` | S | Low | B0 | `EmailSender` with Resend, SMTP, and a fake in memory; Mailpit in `compose.yaml`; the settings `EMAIL_SENDER`, `RESEND_API_KEY`, `EMAIL_FROM`, and `WEB_BASE_URL` in `.env.example`; the send job, `failed_at`, and the scheduler query of 4.3; the two emails in both languages. The product owner creates the Resend account and puts the key in the Render environment group. |
-| B10 | `AUTH-06 Request a password reset` | M | High | B2, B9 | `POST /v1/auth/password-reset` always answers `202` with the same body; the `email_tokens` migration; the limits of 2.6 |
+| B9 | `AUTH-06 Email sender` | S | High | B0 | The `email_tokens` migration; `EmailSender` with Resend, SMTP, and a fake in memory; Mailpit in `compose.yaml`; the settings `EMAIL_SENDER`, `RESEND_API_KEY`, `EMAIL_FROM`, and `WEB_BASE_URL` in `.env.example`; the send job, `failed_at`, and the scheduler query of 4.3; the two emails in both languages. The product owner creates the Resend account and puts the key in the Render environment group. |
+| B10 | `AUTH-06 Request a password reset` | M | High | B2, B9 | `POST /v1/auth/password-reset` always answers `202` with the same body; the limits of 2.6 |
 | B11 | `AUTH-06 Set a new password` | S | High | B4, B10 | `POST /v1/auth/password-reset/confirm`: the password rules, a link that works once for 30 minutes, every session ended, no session made |
 | B12 | `AUTH-07 Email verification` | M | High | B2, B9 | Register sends the email; `POST /v1/auth/email-verification` and `POST /v1/me/email-verification/resend`; `GET /v1/me` returns `email_verified` |
 
@@ -413,7 +423,7 @@ flowchart LR
 | W2b | `AUTH-01 Sign in (Web, integration)` | S | Low | C1, W2a | Sign in works on the local stack; the start of journey J2 passes | [Web prototype](https://claude.ai/artifact/4prwGmgBsXBv5Jvnc3aEUo) |
 | W3a | `AUTH-02 Token refresh and sign out (Web, mock)` | S | High | W2a | One refresh on `401 auth.token_expired`, then one retry; a failed refresh or Sign out lands on Welcome; no token in `localStorage` | [Web prototype](https://claude.ai/artifact/4prwGmgBsXBv5Jvnc3aEUo) |
 | W3b | `AUTH-02 Token refresh and sign out (Web, integration)` | S | High | C1, W3a | The refresh cookie works with the local stack; a reused token ends the session | [Web prototype](https://claude.ai/artifact/4prwGmgBsXBv5Jvnc3aEUo) |
-| W4a | `AUTH-03 Profile setup (Web, mock)` | S | Low | W2a | Shown once after registering, then My trips, or the Invitation preview when the user came from a link | [Web prototype](https://claude.ai/artifact/4prwGmgBsXBv5Jvnc3aEUo) |
+| W4a | `AUTH-03 Profile setup (Web, mock)` | S | Low | W2a | Shown once after registering, then My trips | [Web prototype](https://claude.ai/artifact/4prwGmgBsXBv5Jvnc3aEUo) |
 | W4b | `AUTH-03 Profile setup (Web, integration)` | XS | Low | C1, W4a | The display name is saved on the local stack | [Web prototype](https://claude.ai/artifact/4prwGmgBsXBv5Jvnc3aEUo) |
 | W5a | `AUTH-03 Profile and display name (Web, mock)` | S | Low | W4a | Profile shows the fields of 2.4; editing the display name follows the rules of 2.1 | [Web prototype](https://claude.ai/artifact/4prwGmgBsXBv5Jvnc3aEUo) |
 | W5b | `AUTH-03 Profile and display name (Web, integration)` | XS | Low | C1, W5a | The edited name is read back from `GET /v1/me` | [Web prototype](https://claude.ai/artifact/4prwGmgBsXBv5Jvnc3aEUo) |
@@ -423,6 +433,7 @@ flowchart LR
 | W7b | `AUTH-06 Forgot password and Set a new password (Web, integration)` | XS | Low | C1, W7a | A reset through Mailpit on the local stack | As W7a |
 | W8a | `AUTH-07 Email verification (Web, mock)` | S | Low | W5a | The page Email verified; "Not verified" and Send again on Profile | As W7a |
 | W8b | `AUTH-07 Email verification (Web, integration)` | XS | Low | C1, W8a | A verification through Mailpit on the local stack | As W7a |
+| W9 | `AUTH-02 Desktop shell sign-in (Web)` | S | High | W3b, D1 | In the Desktop shell the Web build sends the client kind `desktop`, sends the refresh token in the body of a refresh, and keeps it only through the command of D1; in a browser nothing changes | [Desktop prototype](https://claude.ai/artifact/UHEF5bSEzMDa4k2z62cRRJ) |
 
 ### 6.4 Mobile: `tripmate-mobile`
 
@@ -433,7 +444,7 @@ flowchart LR
 | M2a | `AUTH-01 Sign in (Mobile, mock)` | S | Low | M1a | As W2a, with widget tests | [Mobile prototype](https://claude.ai/artifact/MS8Hfa77SzLyhwFwnfFAen) |
 | M2b | `AUTH-01 Sign in (Mobile, integration)` | S | Low | C1, M2a | As W2b | [Mobile prototype](https://claude.ai/artifact/MS8Hfa77SzLyhwFwnfFAen) |
 | M3a | `AUTH-02 Token refresh and sign out (Mobile, mock)` | S | High | M2a | Refresh token kept only where security.md, section 2.1, says: a sandbox file on iOS with Data Protection `complete` and excluded from backup, `flutter_secure_storage` on Android excluded from Auto Backup; refresh and sign out as W3a; tests for storage and refresh | [Mobile prototype](https://claude.ai/artifact/MS8Hfa77SzLyhwFwnfFAen) |
-| M3b | `AUTH-02 Token refresh and sign out (Mobile, integration)` | S | High | C1, M3a | As W3b | [Mobile prototype](https://claude.ai/artifact/MS8Hfa77SzLyhwFwnfFAen) |
+| M3b | `AUTH-02 Token refresh and sign out (Mobile, integration)` | S | High | C1, M3a | The refresh works against dev, with the refresh token in the body. That a reused token ends the session is proven by B4-2 and W3-9, not on Mobile | [Mobile prototype](https://claude.ai/artifact/MS8Hfa77SzLyhwFwnfFAen) |
 | M4a | `AUTH-03 Profile setup (Mobile, mock)` | S | Low | M2a | As W4a, with widget tests | [Mobile prototype](https://claude.ai/artifact/MS8Hfa77SzLyhwFwnfFAen) |
 | M4b | `AUTH-03 Profile setup (Mobile, integration)` | XS | Low | C1, M4a | As W4b | [Mobile prototype](https://claude.ai/artifact/MS8Hfa77SzLyhwFwnfFAen) |
 | M5a | `AUTH-03 Profile and display name (Mobile, mock)` | S | Low | M4a | As W5a, with widget tests | [Mobile prototype](https://claude.ai/artifact/MS8Hfa77SzLyhwFwnfFAen) |
@@ -451,8 +462,8 @@ Desktop has no screens of its own, so its cards are not split.
 
 | ID | Card | Size | Risk | Depends on | Done when | Design |
 |----|------|------|------|------------|-----------|--------|
-| D1 | `AUTH-02 Refresh token command (Desktop)` | S | High | W3b; the DESK-01 shell | One Rust command stores, reads, and deletes the refresh token in the operating system's store: Keychain, Windows Credential Manager, or Secret Service on Linux ([security.md](../../security.md), section 2.1); `cargo test` passes | [Desktop prototype](https://claude.ai/artifact/UHEF5bSEzMDa4k2z62cRRJ) |
-| D2 | `AUTH-02 Stay signed in after restart (Desktop)` | S | High | D1 | The Web build uses the command on Desktop. Checked by hand on macOS, Windows, and Ubuntu LTS: restart keeps the user signed in, and Sign out removes the token. On Linux with no Secret Service, the app still works and asks the user to sign in at each start. | [Desktop prototype](https://claude.ai/artifact/UHEF5bSEzMDa4k2z62cRRJ) |
+| D1 | `AUTH-02 Refresh token command (Desktop)` | S | High | W3b; the DESK-01 shell | One Rust command stores, reads, and deletes the refresh token in the operating system's store: Keychain, Windows Credential Manager, or Secret Service on Linux ([security.md](../../security.md), section 2.1); the command is declared in the app manifest in `build.rs` and granted in `capabilities/`; `cargo test` passes | [Desktop prototype](https://claude.ai/artifact/UHEF5bSEzMDa4k2z62cRRJ) |
+| D2 | `AUTH-02 Stay signed in after restart (Desktop)` | S | High | W9 | The Desktop app runs the Web build of W9. Checked by hand on macOS, Windows, and Ubuntu LTS: restart keeps the user signed in, and Sign out removes the token. On Linux with no Secret Service, the app still works and asks the user to sign in at each start. | [Desktop prototype](https://claude.ai/artifact/UHEF5bSEzMDa4k2z62cRRJ) |
 
 ### 6.6 Checkpoints
 
@@ -494,7 +505,7 @@ it adds no expected result of its own. The columns are those of the
 | B1-3 | Edge | A password of 10 characters, and one of 9 | Accepted; refused with `auth.password_too_short` | U |
 | B1-4 | Error | A password of 12 characters on the common list | Refused with `auth.password_too_common` | U |
 | B1-5 | Edge | An email with spaces around it, and one in capital letters | Both are stored trimmed, and compare equal to the lower-case form | U |
-| B1-6 | Error | An email with no `@`, and an empty one | Refused | U |
+| B1-6 | Error | An email with no `@`, and an empty one | `400 request.invalid` with the field code `auth.email_invalid` | U |
 | B1-7 | Edge | Display names of 1 and of 40 characters, and a Vietnamese name with marks | Accepted, stored as typed after trimming | U |
 | B1-8 | Error | Display names of 41 characters, of spaces only, and with a line break | Refused with `profile.display_name_invalid` | U |
 | B1-9 | Main | An empty database | The migration creates `users`, `credentials`, and `sessions` with the fields of 4.3, and migrates down again | I |
@@ -540,7 +551,7 @@ it adds no expected result of its own. The columns are those of the
 | B4-5 | Error | A refresh token that was never issued | `401 auth.session_ended` | A |
 | B4-6 | Edge | The same refresh token sent twice at the same moment from one device | Both get a new pair; only the pair given last works; the session stays | I |
 | B4-7 | Main | Web sends the cookie; Mobile sends the token in the body | Both refresh; Web gets the new cookie | A |
-| B4-8 | Edge | A Web refresh from another `Origin` | Refused | A |
+| B4-8 | Edge | A Web refresh from another `Origin` | `403 auth.origin_refused` | A |
 | B4-9 | Main | The `sessions` table after a refresh | It holds hashes only, never a refresh token | I |
 | B4-10 | Edge | The replaced refresh token presented again 29 seconds after its replacement, from the same device ID | A new pair; the pair issued before it stops working; the session stays | A, I |
 | B4-11 | Error | The replaced refresh token presented again within 30 seconds, from another device ID | `401 auth.session_ended`; the session is ended | A |
@@ -565,13 +576,13 @@ it adds no expected result of its own. The columns are those of the
 | B6-4 | Error | `DELETE` on the current session | `422 auth.session_is_current`; the session stays | A |
 | B6-5 | Error | `DELETE` on a session of another user, or on an unknown ID | `404 auth.session_not_found` for both | A |
 | B6-6 | Main | `end-others` with three active sessions | The two others are ended; the current one still works | A |
-| B6-7 | Edge | `end-others` with only the current session | `200`; nothing changes | A |
+| B6-7 | Edge | `end-others` with only the current session | `204`; nothing changes | A |
 
 **B7 Read and edit the profile**
 
 | Case | Kind | Given | Expected | Level |
 |------|------|-------|----------|-------|
-| B7-1 | Main | `GET /v1/me` for a new user | The display name, the email, and zero trips in each group | A |
+| B7-1 | Main | `GET /v1/me` for a new user | The display name and the email | A |
 | B7-2 | Main | `PATCH /v1/me` with a valid display name | `200`; `GET /v1/me` returns the new name, trimmed | A |
 | B7-3 | Error | A display name of 41 characters, of spaces only, or with a line break | `400 request.invalid` with `profile.display_name_invalid`; the name is unchanged | A |
 | B7-4 | Error | `PATCH /v1/me` with an `email` field | `400 request.invalid`; the email is unchanged | A |
@@ -654,13 +665,15 @@ it adds no expected result of its own. The columns are those of the
 |------|------|-------|----------|-------|
 | C1-1 | Main | The contract after B8 | No operation is marked `x-stub`; a release tag | C |
 | C1-2 | Main | The backend against the released contract | Schemathesis passes on every accounts operation | C |
-| C1-3 | Edge | A shape that differs from the last draft | The check names it, and the integration cards take the change | C |
+| C1-3 | Edge | An operation or a field added since the last draft | The check names it and passes; the integration cards take the change | C |
+| C1-4 | Error | A change that breaks the last draft | The check fails and names it; a new draft comes before the release | C |
 
 ### 7.3 Web
 
 One table per screen. The `a` cases belong to the mock card and run
 against the mock API; the `b` cases belong to the integration card and
-run on the local stack. Every `a` case that shows text is checked in
+run on the local stack, which for Web is the stack of `compose.yaml` that
+the CI job `e2e-smoke` starts (5.1). W9 is not split. Every `a` case that shows text is checked in
 Vietnamese and in English.
 
 **W1 Welcome and Register**
@@ -698,6 +711,7 @@ Vietnamese and in English.
 | W3-6 | a | Error | Any time after signing in | `localStorage` and `sessionStorage` hold no token | U |
 | W3-7 | b | Main | A page reload on the local stack | The user stays signed in, through the refresh cookie | E |
 | W3-8 | b | Error | The session is ended on the local stack, then a request is made | Welcome | E |
+| W3-9 | b | Error | A replaced refresh token sent again more than 30 seconds later, on the local stack | The session ends; the next request lands on Welcome | E |
 
 **W4 Profile setup**
 
@@ -705,7 +719,6 @@ Vietnamese and in English.
 |------|------|------|-------|----------|-------|
 | W4-1 | a | Main | The user has just registered | Profile setup, then My trips | S |
 | W4-2 | a | Edge | The user signs in on a later day | Profile setup is not shown | S |
-| W4-3 | a | Edge | The user came from an Invitation link | The Invitation preview follows, not My trips | S |
 | W4-4 | a | Error | `400` with `profile.display_name_invalid` | The message at the field; what was typed stays | S |
 | W4-5 | b | Main | A display name saved on the local stack | It is still there after a reload | E |
 
@@ -713,7 +726,7 @@ Vietnamese and in English.
 
 | Case | Card | Kind | Given | Expected | Level |
 |------|------|------|-------|----------|-------|
-| W5-1 | a | Main | The Profile screen | The display name, the email with no way to edit it, the number of trips by group, the devices, and Sign out | S |
+| W5-1 | a | Main | The Profile screen | The display name, the email with no way to edit it, the devices, and Sign out | S |
 | W5-2 | a | Main | A valid new display name | Saved and shown | S |
 | W5-3 | a | Error | `400` with `profile.display_name_invalid` | The message at the field; the old name is still the saved one | S |
 | W5-4 | a | Edge | The save fails with `500`, or there is no network | A general error; what was typed stays | S |
@@ -752,12 +765,25 @@ Vietnamese and in English.
 | W8-5 | a | Error | `429 rate.limited` on Send again | The rate limit message, with the wait from `Retry-After` | S |
 | W8-6 | b | Main | Register on the local stack and open the link from Mailpit | Profile shows the email as verified after a reload | E |
 
+**W9 Desktop shell sign-in**
+
+| Case | Card | Kind | Given | Expected | Level |
+|------|------|------|-------|----------|-------|
+| W9-1 | -- | Main | Sign in from the Web build in the Desktop shell | The request names the client kind `desktop`; the refresh token from the body is stored through the command of D1 | U |
+| W9-2 | -- | Main | A refresh in the Desktop shell | The token read through the command is sent in the body, and the new one replaces it through the command | U |
+| W9-3 | -- | Main | Sign out in the Desktop shell | The token is deleted through the command | U |
+| W9-4 | -- | Error | The command says the operating system's store is not available | The user stays signed in until the app closes, and signs in again at the next start (D2-3) | U |
+| W9-5 | -- | Edge | The Web build in a browser | The client kind is `web`, and the command is never called | U |
+| W9-6 | -- | Edge | Any time after signing in, in the Desktop shell | `localStorage` and `sessionStorage` hold no token | U |
+
 ### 7.4 Mobile
 
 M1 to M6 take the cases of W1 to W6; M7 takes W7-1 and W7-2, and M8
 takes W8-3 to W8-5, since the link pages are on the Web. The `a` cases
-are widget tests, level S. The `b` cases are run by hand with the `dev`
-flavor on the local stack, level M, because end-to-end runs are
+keep the level of their W case: widget tests at level S, or unit tests
+at level U. The `b` cases are run by hand with the `dev` flavor against
+dev, level M (5.1): "the local stack" in a W case means dev on Mobile,
+and the refresh token goes in the body instead of the cookie, because end-to-end runs are
 automated on Web only ([test-strategy.md](../../test-strategy.md),
 section 6). Three cases change, M3 adds six, and M7 and M8 add one
 each:
@@ -765,7 +791,7 @@ each:
 | Case | Card | Kind | Given | Expected | Level |
 |------|------|------|-------|----------|-------|
 | W3-6 | -- | -- | Does not apply on Mobile | Replaced by M3-1 | -- |
-| W3-7 | b | Main | The app is closed and opened again on the local stack | The user stays signed in | M |
+| W3-7 | b | Main | The app is closed and opened again, against dev | The user stays signed in | M |
 | W6-5 | b | Main | A phone and a browser signed in; the browser ends the phone | The phone lands on Welcome at its next request | M |
 | M3-1 | a | Main | After signing in | On iOS the refresh token is in the token file and nowhere else: not in the Keychain, not in shared preferences. On Android it is in `flutter_secure_storage` and nowhere else. | U |
 | M3-2 | a | Main | The app starts with a refresh token in secure storage | It refreshes and opens My trips | S |
@@ -813,3 +839,4 @@ Checked by hand on macOS, Windows, and Ubuntu LTS.
 | 1.5 | 2026-11-23 | Approved by the product owner, with every proposed answer. The nine open questions are now decisions in 5.1: no `Idempotency-Key` on sign-in and refresh, the client kind in the body, one session per device ID, the answers of refresh for an unknown token and for the same token sent twice, the codes for ending a device (added to 2.5), the email in a profile edit, the display name in trips moved to the EPIC-02 spec (case B7-6 removed), and no password reset in the app during the MVP. |
 | 1.6 | 2026-11-30 | Reviewed again with the product owner; Status back to Proposed until the new text is approved. Password reset (AUTH-06) and email verification that never blocks (AUTH-07) are in this epic, sent by the worker through Resend; their links open the Web on every platform (2.6, 2.7, cards B9 to B12, W7, W8, M7, M8: 49 cards). A password has at most 128 characters. A replaced refresh token presented again within 30 seconds from the same device gets new tokens; a session ends 180 days after sign-in; a second sign-in ends the earlier session only for the same user and device. Mobile keeps the refresh token so that deleting the app deletes it: on iOS a file in the app's sandbox instead of the Keychain (security.md, section 2.1). Deleting the account is a release gate before the App Store. Decisions in 5.1, cards in 6, and cases in 7 follow. |
 | 1.7 | 2026-11-30 | How emails are sent, as the product owner decided: on the local stack and in CI they go through SMTP to Mailpit, where a person and the end-to-end tests open the links; the settings `EMAIL_SENDER`, `RESEND_API_KEY`, `EMAIL_FROM`, and `WEB_BASE_URL`; until the beta dev and production send from Resend's test address, which reaches only the product owner, and the subdomain `mail.` of the TripMate domain is verified before the beta; a refusal of Resend is final and sets `email_tokens.failed_at` (4.3, decisions in 5.1, card B9, cases B9-5, B9-8, B9-9, W7-7, W8-6; M7-1 and M8-1 run against dev with the product owner's email, since Mac 2 runs no backend). |
+| 1.8 | 2026-12-01 | Approved by the product owner, with the answers to what writing the task files found (5.1). The Web `b` cases run in CI on the stack of `compose.yaml`, and the Mobile `b` cases against dev. The number of trips on Profile and the Invitation preview after Profile setup move to the EPIC-02 spec (case W4-3 removed; B7-1 and W5-1 lose the trips). New Web card W9 for the Web build in the Desktop shell, between D1 and D2 (cases W9-1 to W9-6): 50 cards. B9 adds `email_tokens` and is High. New codes `auth.email_invalid` (B1-6) and `403 auth.origin_refused` (B4-8); `end-others` answers `204` (B6-7). New cases W3-9 (a reused token ends the session) and C1-4 (a break against the last draft fails C1). D1 declares its command in the app manifest and grants it. M3b's Done when no longer repeats W3b's reused token, which B4-2 and W3-9 prove. The Mobile `a` cases keep the level of their W case. |
