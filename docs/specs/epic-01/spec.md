@@ -2,8 +2,8 @@
 
 **Document type:** Epic Spec\
 **Product:** TripMate\
-**Status:** Proposed\
-**Version:** 1.7\
+**Status:** Approved\
+**Version:** 1.8\
 **Stage:** 2--4, epic level\
 **Epic:** EPIC-01, Phase 1\
 **Page version:** [TripMate EPIC-01 Spec artifact](https://claude.ai/artifact/CDUhq8v5rqC2f3neCN53Rs)
@@ -813,3 +813,4 @@ Checked by hand on macOS, Windows, and Ubuntu LTS.
 | 1.5 | 2026-11-23 | Approved by the product owner, with every proposed answer. The nine open questions are now decisions in 5.1: no `Idempotency-Key` on sign-in and refresh, the client kind in the body, one session per device ID, the answers of refresh for an unknown token and for the same token sent twice, the codes for ending a device (added to 2.5), the email in a profile edit, the display name in trips moved to the EPIC-02 spec (case B7-6 removed), and no password reset in the app during the MVP. |
 | 1.6 | 2026-11-30 | Reviewed again with the product owner; Status back to Proposed until the new text is approved. Password reset (AUTH-06) and email verification that never blocks (AUTH-07) are in this epic, sent by the worker through Resend; their links open the Web on every platform (2.6, 2.7, cards B9 to B12, W7, W8, M7, M8: 49 cards). A password has at most 128 characters. A replaced refresh token presented again within 30 seconds from the same device gets new tokens; a session ends 180 days after sign-in; a second sign-in ends the earlier session only for the same user and device. Mobile keeps the refresh token so that deleting the app deletes it: on iOS a file in the app's sandbox instead of the Keychain (security.md, section 2.1). Deleting the account is a release gate before the App Store. Decisions in 5.1, cards in 6, and cases in 7 follow. |
 | 1.7 | 2026-11-30 | How emails are sent, as the product owner decided: on the local stack and in CI they go through SMTP to Mailpit, where a person and the end-to-end tests open the links; the settings `EMAIL_SENDER`, `RESEND_API_KEY`, `EMAIL_FROM`, and `WEB_BASE_URL`; until the beta dev and production send from Resend's test address, which reaches only the product owner, and the subdomain `mail.` of the TripMate domain is verified before the beta; a refusal of Resend is final and sets `email_tokens.failed_at` (4.3, decisions in 5.1, card B9, cases B9-5, B9-8, B9-9, W7-7, W8-6; M7-1 and M8-1 run against dev with the product owner's email, since Mac 2 runs no backend). |
+| 1.8 | 2026-12-01 | Approved by the product owner. No content changed. |
