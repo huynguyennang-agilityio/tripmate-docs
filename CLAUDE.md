@@ -130,6 +130,17 @@ this section.
   product owner asks. A session that finds a gap or a contradiction in
   a document stops and asks the product owner; the answer goes into
   the document before the tests or the code.
+- While an epic is built, its spec keeps the version it had when the
+  task files were approved. An answer changes the spec at once only
+  when it changes a test case of the spec's section 7, an endpoint, a
+  status, or an error code of the contract, how the scope is split
+  between cards or repositories, or a card's risk level. Any other
+  answer goes into the task file of the repository it concerns (a
+  planning pull request), and gets one item on the epic's Trello card
+  "<epic> spec close-out" (checklist "Decisions for the spec"): the
+  decision, the card, and the task file's version. When the epic's last
+  card is done, they all go into the spec in one change, with one new
+  version. When unsure which kind an answer is, ask the product owner.
 - The Trello cards and the Build Tracker are still created and planned
   from Mac 1; a session moves only its own card.
 - Talk with the product owner in Vietnamese. Write every document,
